@@ -781,7 +781,7 @@ private:
         // In `0xf000000..file.size`, the relocated pointer `p` at `mrOff + 8` (`genericClasses`) has `p - base` inside `[0, file.size)`.
         // And `base` is always `0x1000`-aligned; searching `types[objIdx]`? We know `types[objIdx]` has `type == 0x1c && data == 1`!
         // Wait: `mr->types - imageBase` is ALWAYS in `[loads[1].vaddr, loads.back().vaddr + loads.back().memsz)`!
-        // Better yet: scan `.text` (`loads[0]`) for `ADRP+ADD x1, #mrOff`? No, what if `mr` is referenced? Wait: `CodeXDumper` only needs `imageBase` when NOT passed via `--base` or filename!
+        // Better yet: scan `.text` (`loads[0]`) for `ADRP+ADD x1, #mrOff`? No, what if `mr` is referenced? Wait: `CodexLibDumper` only needs `imageBase` when NOT passed via `--base` or filename!
         // Look at `types[1]` (`objTypeIdx`) vs `types[3]` (`attrTypeIdx`):
         // If we know `t0 = (data=1, type=0x1c, byref=0)` in `.rodata` (`loads[0]`), those 16 bytes appear ONLY ONCE or TWICE in `loads[0]`!
         // Finding `(uint64_t data=1, uint32_t bits=0x1c0000, uint32_t pad=0)` in `loads[0]` takes <5ms!

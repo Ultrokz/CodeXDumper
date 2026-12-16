@@ -46,19 +46,19 @@ if not "%~3"=="" set "DUMP_ROOT=%~3"
 
 rem Locate native Windows dumper executable
 set "DUMPER="
-if exist "%SCRIPT_DIR%Dumpers\CodeXDumper.exe" set "DUMPER=%SCRIPT_DIR%Dumpers\CodeXDumper.exe"
-if not defined DUMPER if exist "%SCRIPT_DIR%CodeXDumper.exe" set "DUMPER=%SCRIPT_DIR%CodeXDumper.exe"
-if not defined DUMPER if exist "%SCRIPT_DIR%Dumpers\CodeXDumper-windows-x86_64.exe" set "DUMPER=%SCRIPT_DIR%Dumpers\CodeXDumper-windows-x86_64.exe"
+if exist "%SCRIPT_DIR%Dumpers\CodexLibDumper.exe" set "DUMPER=%SCRIPT_DIR%Dumpers\CodexLibDumper.exe"
+if not defined DUMPER if exist "%SCRIPT_DIR%CodexLibDumper.exe" set "DUMPER=%SCRIPT_DIR%CodexLibDumper.exe"
+if not defined DUMPER if exist "%SCRIPT_DIR%Dumpers\CodexLibDumper-windows-x86_64.exe" set "DUMPER=%SCRIPT_DIR%Dumpers\CodexLibDumper-windows-x86_64.exe"
 if not defined DUMPER (
-    for /f "delims=" %%F in ('where CodeXDumper.exe 2^>nul') do if not defined DUMPER set "DUMPER=%%F"
+    for /f "delims=" %%F in ('where CodexLibDumper.exe 2^>nul') do if not defined DUMPER set "DUMPER=%%F"
 )
 
 call :print_header
 if not defined DUMPER (
-    echo   %RED%[ERROR]%RESET% CodeXDumper.exe not found.
-    echo   %YELLOW%[!]%RESET% Place CodeXDumper.exe inside "%SCRIPT_DIR%Dumpers\" or build from source:
+    echo   %RED%[ERROR]%RESET% CodexLibDumper.exe not found.
+    echo   %YELLOW%[!]%RESET% Place CodexLibDumper.exe inside "%SCRIPT_DIR%Dumpers\" or build from source:
     echo       cargo build --release --manifest-path "%SCRIPT_DIR%Cargo.toml"
-    echo       copy "%SCRIPT_DIR%target\release\CodeXDumper.exe" "%SCRIPT_DIR%Dumpers\CodeXDumper.exe"
+    echo       copy "%SCRIPT_DIR%target\release\CodexLibDumper.exe" "%SCRIPT_DIR%Dumpers\CodexLibDumper.exe"
     exit /b 1
 )
 
@@ -88,7 +88,7 @@ echo   %CYAN%[1]%RESET% %WHITE%arm64%RESET%         %DIM%(aarch64 / arm64-v8a)%R
 echo   %CYAN%[2]%RESET% %WHITE%arm32%RESET%         %DIM%(armeabi-v7a / arm)%RESET%
 echo   %CYAN%[3]%RESET% %WHITE%x86_64%RESET%        %DIM%(amd64 / x64 emulator)%RESET%
 echo   %CYAN%[4]%RESET% %WHITE%x86%RESET%           %DIM%(i386 / i686 emulator)%RESET%
-echo   %RED%[5]%RESET% %WHITE%Exit%RESET%          %DIM%(quit CodeX Dumper)%RESET%
+echo   %RED%[5]%RESET% %WHITE%Exit%RESET%          %DIM%(quit CodexLibDumper)%RESET%
 echo.
 
 :ask_arch
@@ -328,7 +328,7 @@ echo   CodeX DUMPER %APP_VERSION% (Windows) - @CodeXOIX
 echo   IL2CPP Metadata - DWARF - Native ELF32/ELF64
 echo   ----------------------------------------------------------------
 echo   Host   : Windows (%PROCESSOR_ARCHITECTURE%)
-echo   Engine : CodeXDumper.exe
+echo   Engine : CodexLibDumper.exe
 echo   OutDir : %DUMP_ROOT%
 echo   ================================================================
 exit /b 0

@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "codex_dumper"
+name = "codex_lib_dumper"
 version = "0.1.0"

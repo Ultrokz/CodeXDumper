@@ -17,7 +17,7 @@
 
 ## Overview
 
-**CodeXDumper** is a fast, cross-platform native binary analysis tool written in Rust. It extracts symbols, type layouts, and signatures from Android and ELF shared libraries across **Windows**, **macOS**, **Linux**, and **Android (Termux)**.
+**CodexLibDumper** is a fast, cross-platform native binary analysis tool written in Rust. It extracts symbols, type layouts, and signatures from Android and ELF shared libraries across **Windows**, **macOS**, **Linux**, and **Android (Termux)**.
 
 - **Multi-Architecture Support:** Analyzes little-endian ELF32/ELF64 libraries (`arm64`, `arm32`, `x86_64`, `x86`).
 - **Flexible Extraction Modes:** Supports IL2CPP metadata (`global-metadata.dat`), external DWARF references, and metadata-free native analysis.
@@ -31,45 +31,45 @@
 ### Linux / macOS / Android (Termux)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodexLibDumper/main/install.sh | sh
 ```
 
 Launch after installation:
 
 ```sh
-codexdumper
+codexlibdumper
 ```
 
-> On compatible Android (`aarch64` Termux) hosts, `install.sh` uses the bundled `Dumpers/CodeXDumper.so` binary directly. On Linux and macOS (`arm64` / `x86_64`), it checks matching GitHub Releases or compiles natively via `cargo`.
+> On compatible Android (`aarch64` Termux) hosts, `install.sh` uses the bundled `Dumpers/CodexLibDumper.so` binary directly. On Linux and macOS (`arm64` / `x86_64`), it checks matching GitHub Releases or compiles natively via `cargo`.
 
 ### Windows (Command Prompt / CMD)
 
 ```bat
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd && del install.cmd
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodexLibDumper/main/install.cmd -o install.cmd && install.cmd && del install.cmd
 ```
 
 Launch in a new terminal after installation:
 
 ```bat
-codexdumper
+codexlibdumper
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-irm https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Ultrokz/CodexLibDumper/main/install.ps1 | iex
 ```
 
-> Downloads a published `CodeXDumper.exe` release asset when available, or compiles from source when Rust (`cargo`) and `git` are installed.
+> Downloads a published `CodexLibDumper.exe` release asset when available, or compiles from source when Rust (`cargo`) and `git` are installed.
 
 ### Installed Commands & Paths
 
 | Platform | Install Location | `PATH` Directory | Registered Commands |
 | :--- | :--- | :--- | :--- |
-| **Android (Termux)** | `$HOME/.codexdumper` | `$PREFIX/bin` | `codexdumper`, `CodeXDumper` |
-| **macOS** | `$HOME/.codexdumper` | `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.local/bin` | `codexdumper`, `CodeXDumper` |
-| **Linux** | `$HOME/.codexdumper` | `/usr/local/bin` or `~/.local/bin` | `codexdumper`, `CodeXDumper` |
-| **Windows** | `%LOCALAPPDATA%\CodeXDumper` | `%LOCALAPPDATA%\CodeXDumper\bin` (User `PATH`) | `codexdumper.cmd`, `CodeXDumper.cmd` |
+| **Android (Termux)** | `$HOME/.codexlibdumper` | `$PREFIX/bin` | `codexlibdumper`, `CodexLibDumper` |
+| **macOS** | `$HOME/.codexlibdumper` | `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.local/bin` | `codexlibdumper`, `CodexLibDumper` |
+| **Linux** | `$HOME/.codexlibdumper` | `/usr/local/bin` or `~/.local/bin` | `codexlibdumper`, `CodexLibDumper` |
+| **Windows** | `%LOCALAPPDATA%\CodexLibDumper` | `%LOCALAPPDATA%\CodexLibDumper\bin` (User `PATH`) | `codexlibdumper.cmd`, `CodexLibDumper.cmd` |
 
 **Optional Installer Flags:** `--run` (`-Run` / `CODEX_RUN=1`) launches immediately after install; `--build` (`-Build`) forces native compilation via `cargo build --release --locked`.
 
@@ -108,7 +108,7 @@ Architecture checking defaults to `auto` (read from the target ELF header) or ca
 | **x86** | `x86` | `i386`, `i686` | `ELF32` (`EI_CLASS = 1`) | `3` (`EM_386`) |
 
 > [!NOTE]
-> When an explicit architecture is selected, `CodeXDumper.so` verifies both `EI_CLASS` and `e_machine` prior to loading and exits with status `1` on mismatch.
+> When an explicit architecture is selected, `CodexLibDumper.so` verifies both `EI_CLASS` and `e_machine` prior to loading and exits with status `1` on mismatch.
 
 ---
 
@@ -140,7 +140,7 @@ Windows (Command Prompt / Windows Terminal):
 Auto.bat
 ```
 
-On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `CodeXDumper.so` into a writable executable directory before running; on Linux and macOS, runnable binaries execute directly in place without unnecessary copying. On Windows, `Auto.bat` automatically locates `Dumpers\CodeXDumper.exe` (or `CodeXDumper.exe` / `CodeXDumper-windows-x86_64.exe`). Both launchers walk through 5 direct steps without auto-selecting external files:
+On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `CodexLibDumper.so` into a writable executable directory before running; on Linux and macOS, runnable binaries execute directly in place without unnecessary copying. On Windows, `Auto.bat` automatically locates `Dumpers\CodexLibDumper.exe` (or `CodexLibDumper.exe` / `CodexLibDumper-windows-x86_64.exe`). Both launchers walk through 5 direct steps without auto-selecting external files:
 
 1. **Target Architecture (`[1/5]`)** — Select `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, `[4]` `x86`, or `[5]` Exit.
 2. **Metadata / DWARF Reference (`[2/5]`)** — Provide a `global-metadata.dat` or DWARF `.so` path, or press `ENTER` (`-`, `none`, `skip`) to run metadata-free.
@@ -166,22 +166,22 @@ Auto.bat "" C:\dumps\libtarget_x86_64.so C:\dumps\out "" x86_64
 Auto.bat C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so C:\dumps\out 0x70001000 arm64
 ```
 
-### 3. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
+### 3. Direct Native Invocation (`CodexLibDumper.so` / `CodexLibDumper.exe`)
 
 Unix, macOS, and Termux:
 
 ```sh
-./CodeXDumper.so --no-meta /path/to/target.so --arch x86_64 --out ./dump_out
-./CodeXDumper.so /path/to/global-metadata.dat /path/to/libil2cpp.so --base 0x70001000 --arch arm64 --out ./dump_out
-./CodeXDumper.so /path/to/unstripped_ref.so /path/to/stripped_target.so --out ./dump_out
+./CodexLibDumper.so --no-meta /path/to/target.so --arch x86_64 --out ./dump_out
+./CodexLibDumper.so /path/to/global-metadata.dat /path/to/libil2cpp.so --base 0x70001000 --arch arm64 --out ./dump_out
+./CodexLibDumper.so /path/to/unstripped_ref.so /path/to/stripped_target.so --out ./dump_out
 ```
 
 Windows:
 
 ```bat
-CodeXDumper.exe --no-meta C:\dumps\target.so --arch x86_64 --out C:\dumps\dump_out
-CodeXDumper.exe C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so --base 0x70001000 --arch arm64 --out C:\dumps\dump_out
-CodeXDumper.exe C:\dumps\unstripped_ref.so C:\dumps\stripped_target.so --out C:\dumps\dump_out
+CodexLibDumper.exe --no-meta C:\dumps\target.so --arch x86_64 --out C:\dumps\dump_out
+CodexLibDumper.exe C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so --base 0x70001000 --arch arm64 --out C:\dumps\dump_out
+CodexLibDumper.exe C:\dumps\unstripped_ref.so C:\dumps\stripped_target.so --out C:\dumps\dump_out
 ```
 
 ---
@@ -190,8 +190,8 @@ CodeXDumper.exe C:\dumps\unstripped_ref.so C:\dumps\stripped_target.so --out C:\
 
 ```text
 Usage:
-  CodeXDumper.so [metadata] <library.so> [output_dir] [options]
-  CodeXDumper.so --no-meta <library.so> [options]
+  CodexLibDumper.so [metadata] <library.so> [output_dir] [options]
+  CodexLibDumper.so --no-meta <library.so> [options]
 ```
 
 ### Options
@@ -246,7 +246,7 @@ Requires Rust (`rustup` or Homebrew `rust`) and the system C linker (`cc` / Xcod
 ```sh
 cargo test --locked --manifest-path Cargo.toml
 cargo build --release --locked --manifest-path Cargo.toml
-cp target/release/CodeXDumper Dumpers/CodeXDumper
+cp target/release/CodexLibDumper Dumpers/CodexLibDumper
 sh -n Auto.sh install.sh
 ```
 
@@ -257,7 +257,7 @@ Requires the Rust toolchain (`rustup` + MSVC Build Tools or MinGW-w64):
 ```bat
 cargo test --locked --manifest-path Cargo.toml
 cargo build --release --locked --manifest-path Cargo.toml
-copy /Y target\release\CodeXDumper.exe Dumpers\CodeXDumper.exe
+copy /Y target\release\CodexLibDumper.exe Dumpers\CodexLibDumper.exe
 ```
 
 ### Termux / Android ARM64
@@ -268,7 +268,7 @@ Compile outside `/storage/emulated/0` by pointing `CARGO_TARGET_DIR` to Termux i
 export CARGO_TARGET_DIR="$HOME/.cache/codm_target"
 cargo test --manifest-path Cargo.toml
 cargo build --release --manifest-path Cargo.toml
-cp "$CARGO_TARGET_DIR/release/CodeXDumper" Dumpers/CodeXDumper.so
+cp "$CARGO_TARGET_DIR/release/CodexLibDumper" Dumpers/CodexLibDumper.so
 sh -n Auto.sh
 ```
 
@@ -284,10 +284,10 @@ sh -n Auto.sh
 ├── install.cmd              # Windows cmd one-line installer (`curl ... && install.cmd && del install.cmd`)
 ├── install.ps1              # Windows PowerShell one-line installer (`irm ... | iex`)
 ├── install.sh               # Linux / macOS / Android Termux one-line installer (`curl ... | sh`)
-├── Cargo.toml               # Rust crate configuration (codex_dumper -> CodeXDumper)
+├── Cargo.toml               # Rust crate configuration (codex_lib_dumper -> CodexLibDumper)
 ├── Cargo.lock
 ├── Dumpers/
-│   ├── CodeXDumper.so       # Prebuilt Android aarch64 release binary
+│   ├── CodexLibDumper.so       # Prebuilt Android aarch64 release binary
 │   └── extansion.p0k0
 └── src/
     ├── main.rs              # CLI parser, ELF/arch validation, dispatcher, unit tests

@@ -17,16 +17,12 @@
 
 ## Overview
 
-**CodeXDumper** pairs a cross-platform native Rust analyzer ([`CodeXDumper.so`](Dumpers/CodeXDumper.so) / `CodeXDumper` / `CodeXDumper.exe`) with interactive launchers for **macOS, Linux, Android/Termux** ([`Auto.sh`](Auto.sh)) and **Windows** ([`Auto.bat`](Auto.bat)).
+**CodeXDumper** is a fast, cross-platform native binary analysis tool written in Rust. It extracts symbols, type layouts, and signatures from Android and ELF shared libraries across **Windows**, **macOS**, **Linux**, and **Android (Termux)**.
 
-### Core Capabilities
-
-- **Cross-Platform Native Engine** — Zero external crate dependencies; uses POSIX `mmap` on macOS/Linux/Android, Win32 file mapping (`CreateFileMappingW` / `MapViewOfFile`) on Windows, and standard-library terminal detection (`std::io::IsTerminal`).
-- **Multi-Architecture ELF32/ELF64 Support** — Validates and analyzes little-endian `arm64`, `arm32`, `x86_64`, and `x86` shared objects from any host OS, with optional strict architecture enforcement (`--arch`).
-- **Three Analysis Modes** — Supports IL2CPP `global-metadata.dat` dumping, external DWARF reference `.so` layout matching, and metadata-free standalone ELF inspection without fabricating missing metadata.
-- **Resilient Memory & Disk ELF Handling** — Combines embedded DWARF (`.debug_info` / `.debug_abbrev`), `.eh_frame` FDE function bounds, `.dynsym` / `.symtab` symbol tables, Itanium C++ demangling, RTTI vtables, `.init_array`, and relocations.
-- **Android `noexec` Aware Launcher** — Automatically stages the native binary into an executable workspace directory (`$HOME`, `$TMPDIR`, `/data/local/tmp`, or MT Manager paths) while isolating each run inside sequential `Dump0`, `Dump1`, ... directories.
-- **Non-Destructive Output Policy** — Refuses to overwrite existing dump artifacts in a destination folder unless `--overwrite` is explicitly specified.
+- **Multi-Architecture Support:** Analyzes little-endian ELF32/ELF64 libraries (`arm64`, `arm32`, `x86_64`, `x86`).
+- **Flexible Extraction Modes:** Supports IL2CPP metadata (`global-metadata.dat`), external DWARF references, and metadata-free native analysis.
+- **Turnkey Launchers:** Includes zero-config installers and interactive terminal wrappers ([`Auto.sh`](Auto.sh) and [`Auto.bat`](Auto.bat)).
+- **Safe Output Handling:** Isolates runs into sequential dump directories and prevents accidental overwrites by default.
 
 ---
 

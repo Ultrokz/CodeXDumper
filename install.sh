@@ -1,11 +1,11 @@
 #!/bin/sh
 set -eu
 
-REPO_RAW="${CODEX_RAW_URL:-https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main}"
-REPO_GIT="${CODEX_GIT_URL:-https://github.com/Ultrokz/CodeXDumper.git}"
-REPO_TAR="${CODEX_TAR_URL:-https://github.com/Ultrokz/CodeXDumper/archive/refs/heads/main.tar.gz}"
-REPO_API="https://api.github.com/repos/Ultrokz/CodeXDumper/releases/latest"
-INSTALL_DIR="${CODEX_HOME:-$HOME/.codexdumper}"
+REPO_RAW="${CODEX_RAW_URL:-https://raw.githubusercontent.com/Ultrokz/CodexLibDumper/main}"
+REPO_GIT="${CODEX_GIT_URL:-https://github.com/Ultrokz/CodexLibDumper.git}"
+REPO_TAR="${CODEX_TAR_URL:-https://github.com/Ultrokz/CodexLibDumper/archive/refs/heads/main.tar.gz}"
+REPO_API="https://api.github.com/repos/Ultrokz/CodexLibDumper/releases/latest"
+INSTALL_DIR="${CODEX_HOME:-$HOME/.codexlibdumper}"
 RUN_AFTER=0
 FORCE_BUILD=0
 
@@ -15,15 +15,15 @@ for arg in "$@"; do
         --build) FORCE_BUILD=1 ;;
         -h|--help)
             cat << 'EOF'
-CodeXDumper Installer (Android Termux / Linux / macOS)
+CodexLibDumper Installer (Android Termux / Linux / macOS)
 
 Usage:
-  curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodexLibDumper/main/install.sh | sh
   sh install.sh [--run] [--build]
 
 Options:
-  --run      Launch CodeXDumper (Auto.sh) immediately after install
-  --build    Compile CodeXDumper natively from source using Cargo
+  --run      Launch CodexLibDumper (Auto.sh) immediately after install
+  --build    Compile CodexLibDumper natively from source using Cargo
   -h, --help Show installer options
 EOF
             exit 0
@@ -88,7 +88,7 @@ fi
 
 mkdir -p "$INSTALL_DIR/Dumpers" "$BIN_DIR"
 
-say "Installing CodeXDumper into ${C_WHT}${INSTALL_DIR}${C_RST} (${HOST_OS}/${HOST_ARCH})..."
+say "Installing CodexLibDumper into ${C_WHT}${INSTALL_DIR}${C_RST} (${HOST_OS}/${HOST_ARCH})..."
 fetch_file "$REPO_RAW/Auto.sh" "$INSTALL_DIR/Auto.sh.tmp"
 mv -f "$INSTALL_DIR/Auto.sh.tmp" "$INSTALL_DIR/Auto.sh"
 chmod 755 "$INSTALL_DIR/Auto.sh"
@@ -99,10 +99,10 @@ BINARY_READY=0
 if [ "$FORCE_BUILD" -eq 0 ]; then
     # 1. Check matching GitHub Release binary for Linux / macOS if published
     case "$HOST_OS:$HOST_ARCH" in
-        Darwin:arm64|Darwin:aarch64) REL_PAT="CodeXDumper-macos-arm64" ;;
-        Darwin:x86_64|Darwin:amd64)  REL_PAT="CodeXDumper-macos-x86_64" ;;
-        Linux:x86_64|Linux:amd64)    REL_PAT="CodeXDumper-linux-x86_64" ;;
-        Linux:aarch64|Linux:arm64)   REL_PAT="CodeXDumper-linux-aarch64" ;;
+        Darwin:arm64|Darwin:aarch64) REL_PAT="CodexLibDumper-macos-arm64" ;;
+        Darwin:x86_64|Darwin:amd64)  REL_PAT="CodexLibDumper-macos-x86_64" ;;
+        Linux:x86_64|Linux:amd64)    REL_PAT="CodexLibDumper-linux-x86_64" ;;
+        Linux:aarch64|Linux:arm64)   REL_PAT="CodexLibDumper-linux-aarch64" ;;
         *) REL_PAT="" ;;
     esac
 
@@ -110,16 +110,16 @@ if [ "$FORCE_BUILD" -eq 0 ]; then
         REL_URL="$(curl -fsSL "$REPO_API" 2>/dev/null | grep -Eo "https://[^\"]*$REL_PAT[^\"]*" | head -n 1 || true)"
         if [ -n "$REL_URL" ]; then
             say "Downloading release binary (${REL_PAT})..."
-            if fetch_file "$REL_URL" "$INSTALL_DIR/Dumpers/CodeXDumper.tmp"; then
-                chmod 755 "$INSTALL_DIR/Dumpers/CodeXDumper.tmp"
-                clear_quarantine "$INSTALL_DIR/Dumpers/CodeXDumper.tmp"
-                if "$INSTALL_DIR/Dumpers/CodeXDumper.tmp" --help >/dev/null 2>&1; then
-                    mv -f "$INSTALL_DIR/Dumpers/CodeXDumper.tmp" "$INSTALL_DIR/Dumpers/CodeXDumper"
-                    DUMPER_BIN="$INSTALL_DIR/Dumpers/CodeXDumper"
+            if fetch_file "$REL_URL" "$INSTALL_DIR/Dumpers/CodexLibDumper.tmp"; then
+                chmod 755 "$INSTALL_DIR/Dumpers/CodexLibDumper.tmp"
+                clear_quarantine "$INSTALL_DIR/Dumpers/CodexLibDumper.tmp"
+                if "$INSTALL_DIR/Dumpers/CodexLibDumper.tmp" --help >/dev/null 2>&1; then
+                    mv -f "$INSTALL_DIR/Dumpers/CodexLibDumper.tmp" "$INSTALL_DIR/Dumpers/CodexLibDumper"
+                    DUMPER_BIN="$INSTALL_DIR/Dumpers/CodexLibDumper"
                     BINARY_READY=1
                     ok "Verified release binary on ${HOST_OS}/${HOST_ARCH}."
                 else
-                    rm -f "$INSTALL_DIR/Dumpers/CodeXDumper.tmp"
+                    rm -f "$INSTALL_DIR/Dumpers/CodexLibDumper.tmp"
                 fi
             fi
         fi
@@ -127,16 +127,16 @@ if [ "$FORCE_BUILD" -eq 0 ]; then
 
     # 2. Check bundled Android aarch64 binary directly on compatible Android/Termux hosts
     if [ "$BINARY_READY" -eq 0 ]; then
-        say "Checking bundled binary (Dumpers/CodeXDumper.so)..."
-        if fetch_file "$REPO_RAW/Dumpers/CodeXDumper.so" "$INSTALL_DIR/Dumpers/CodeXDumper.so.tmp"; then
-            chmod 755 "$INSTALL_DIR/Dumpers/CodeXDumper.so.tmp"
-            if "$INSTALL_DIR/Dumpers/CodeXDumper.so.tmp" --help >/dev/null 2>&1; then
-                mv -f "$INSTALL_DIR/Dumpers/CodeXDumper.so.tmp" "$INSTALL_DIR/Dumpers/CodeXDumper.so"
-                DUMPER_BIN="$INSTALL_DIR/Dumpers/CodeXDumper.so"
+        say "Checking bundled binary (Dumpers/CodexLibDumper.so)..."
+        if fetch_file "$REPO_RAW/Dumpers/CodexLibDumper.so" "$INSTALL_DIR/Dumpers/CodexLibDumper.so.tmp"; then
+            chmod 755 "$INSTALL_DIR/Dumpers/CodexLibDumper.so.tmp"
+            if "$INSTALL_DIR/Dumpers/CodexLibDumper.so.tmp" --help >/dev/null 2>&1; then
+                mv -f "$INSTALL_DIR/Dumpers/CodexLibDumper.so.tmp" "$INSTALL_DIR/Dumpers/CodexLibDumper.so"
+                DUMPER_BIN="$INSTALL_DIR/Dumpers/CodexLibDumper.so"
                 BINARY_READY=1
                 ok "Verified prebuilt binary on ${HOST_OS}/${HOST_ARCH}."
             else
-                rm -f "$INSTALL_DIR/Dumpers/CodeXDumper.so.tmp"
+                rm -f "$INSTALL_DIR/Dumpers/CodexLibDumper.so.tmp"
                 warn "Bundled Android aarch64 binary does not match ${HOST_OS}/${HOST_ARCH}; building natively from source..."
             fi
         fi
@@ -145,7 +145,7 @@ fi
 
 if [ "$BINARY_READY" -eq 0 ]; then
     if ! command -v cargo >/dev/null 2>&1; then
-        err "Rust compiler ('cargo') is required to build CodeXDumper natively for ${HOST_OS}/${HOST_ARCH}."
+        err "Rust compiler ('cargo') is required to build CodexLibDumper natively for ${HOST_OS}/${HOST_ARCH}."
         case "$HOST_OS" in
             Darwin)
                 printf 'Install Xcode CLT + Rust and re-run:\n' >&2
@@ -180,34 +180,34 @@ if [ "$BINARY_READY" -eq 0 ]; then
         exit 1
     fi
 
-    say "Building native CodeXDumper release binary via Cargo..."
+    say "Building native CodexLibDumper release binary via Cargo..."
     CARGO_TARGET_DIR="$INSTALL_DIR/cargo_target" \
         cargo build --release --locked --manifest-path "$SRC_DIR/Cargo.toml"
-    rm -f "$INSTALL_DIR/Dumpers/CodeXDumper.so"
-    cp -f "$INSTALL_DIR/cargo_target/release/CodeXDumper" "$INSTALL_DIR/Dumpers/CodeXDumper"
-    chmod 755 "$INSTALL_DIR/Dumpers/CodeXDumper"
-    clear_quarantine "$INSTALL_DIR/Dumpers/CodeXDumper"
+    rm -f "$INSTALL_DIR/Dumpers/CodexLibDumper.so"
+    cp -f "$INSTALL_DIR/cargo_target/release/CodexLibDumper" "$INSTALL_DIR/Dumpers/CodexLibDumper"
+    chmod 755 "$INSTALL_DIR/Dumpers/CodexLibDumper"
+    clear_quarantine "$INSTALL_DIR/Dumpers/CodexLibDumper"
     rm -rf "$INSTALL_DIR/cargo_target" "$SRC_DIR"
-    DUMPER_BIN="$INSTALL_DIR/Dumpers/CodeXDumper"
+    DUMPER_BIN="$INSTALL_DIR/Dumpers/CodexLibDumper"
     BINARY_READY=1
     ok "Built native binary for ${HOST_OS}/${HOST_ARCH}."
 fi
 
-cat > "$BIN_DIR/codexdumper" << EOF
+cat > "$BIN_DIR/codexlibdumper" << EOF
 #!/bin/sh
 exec sh "$INSTALL_DIR/Auto.sh" "\$@"
 EOF
-chmod 755 "$BIN_DIR/codexdumper"
+chmod 755 "$BIN_DIR/codexlibdumper"
 
-cat > "$BIN_DIR/CodeXDumper" << EOF
+cat > "$BIN_DIR/CodexLibDumper" << EOF
 #!/bin/sh
 exec "$DUMPER_BIN" "\$@"
 EOF
-chmod 755 "$BIN_DIR/CodeXDumper"
+chmod 755 "$BIN_DIR/CodexLibDumper"
 
 ok "Installed commands:"
-printf '  - %s/codexdumper  (Interactive / CLI Auto.sh launcher)\n' "$BIN_DIR"
-printf '  - %s/CodeXDumper  (Direct native CLI binary)\n' "$BIN_DIR"
+printf '  - %s/codexlibdumper  (Interactive / CLI Auto.sh launcher)\n' "$BIN_DIR"
+printf '  - %s/CodexLibDumper  (Direct native CLI binary)\n' "$BIN_DIR"
 
 case ":${PATH:-}:" in
     *":$BIN_DIR:"*) ;;
@@ -227,8 +227,8 @@ if [ "$RUN_AFTER" -eq 1 ]; then
     elif [ -r /dev/tty ]; then
         exec sh "$INSTALL_DIR/Auto.sh" < /dev/tty
     else
-        warn "No interactive TTY available; launch manually with: codexdumper"
+        warn "No interactive TTY available; launch manually with: codexlibdumper"
     fi
 else
-    printf '\nRun anytime with:\n  %s\n' "codexdumper"
+    printf '\nRun anytime with:\n  %s\n' "codexlibdumper"
 fi

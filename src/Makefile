@@ -1,6 +1,6 @@
 CXX ?= clang++
 CXXFLAGS ?= -std=c++20 -O3 -s -static-libstdc++ -Wall -Wextra -Wno-unused-function
-TARGET = ../Dumpers/CodeXDumper.so
+TARGET = ../Dumpers/CodexLibDumper.so
 
 all: $(TARGET)
 

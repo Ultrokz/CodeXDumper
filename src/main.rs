@@ -419,7 +419,7 @@ fn parse_cli(args: &[String]) -> Result<CliAction, String> {
 
 fn run() -> Result<(), AppError> {
     let args: Vec<String> = env::args().collect();
-    let prog = args.first().map(String::as_str).unwrap_or("CodeXDumper.so");
+    let prog = args.first().map(String::as_str).unwrap_or("CodexLibDumper.so");
 
     let cfg = match parse_cli(&args) {
         Ok(CliAction::Help) => {
@@ -433,7 +433,7 @@ fn run() -> Result<(), AppError> {
         }
     };
 
-    println!("[+] CodeXDumper initialized");
+    println!("[+] CodexLibDumper initialized");
 
     let mut base_addr = cfg.base_addr;
     let mut has_explicit_base = cfg.has_explicit_base;
@@ -603,17 +603,17 @@ mod tests {
 
     #[test]
     fn test_cli_parsing_modes() {
-        assert_eq!(parse_cli(&sv(&["CodeXDumper.so", "--help"])), Ok(CliAction::Help));
-        assert!(parse_cli(&sv(&["CodeXDumper.so"])).is_err());
-        assert!(parse_cli(&sv(&["CodeXDumper.so", ""])).is_err());
-        assert!(parse_cli(&sv(&["CodeXDumper.so", "--bogus", "target.so"])).is_err());
-        assert!(parse_cli(&sv(&["CodeXDumper.so", "--base", "not_hex", "target.so"])).is_err());
-        assert!(parse_cli(&sv(&["CodeXDumper.so", "target.so", "--out"])).is_err());
-        assert!(parse_cli(&sv(&["CodeXDumper.so", "target.so", "--arch", "mips"])).is_err());
+        assert_eq!(parse_cli(&sv(&["CodexLibDumper.so", "--help"])), Ok(CliAction::Help));
+        assert!(parse_cli(&sv(&["CodexLibDumper.so"])).is_err());
+        assert!(parse_cli(&sv(&["CodexLibDumper.so", ""])).is_err());
+        assert!(parse_cli(&sv(&["CodexLibDumper.so", "--bogus", "target.so"])).is_err());
+        assert!(parse_cli(&sv(&["CodexLibDumper.so", "--base", "not_hex", "target.so"])).is_err());
+        assert!(parse_cli(&sv(&["CodexLibDumper.so", "target.so", "--out"])).is_err());
+        assert!(parse_cli(&sv(&["CodexLibDumper.so", "target.so", "--arch", "mips"])).is_err());
 
         // Single library + empty --base ignored as auto
         assert_eq!(
-            parse_cli(&sv(&["CodeXDumper.so", "target.so", "--out", "/tmp/Dump0", "--base", "", "--arch", "x86_64"])),
+            parse_cli(&sv(&["CodexLibDumper.so", "target.so", "--out", "/tmp/Dump0", "--base", "", "--arch", "x86_64"])),
             Ok(CliAction::Run(CliConfig {
                 meta_path: None,
                 elf_path: "target.so".into(),
@@ -628,7 +628,7 @@ mod tests {
 
         // Empty metadata selection "" ignored cleanly
         assert_eq!(
-            parse_cli(&sv(&["CodeXDumper.so", "", "target.so", "--out=/tmp/Dump1", "--arch=arm32"])),
+            parse_cli(&sv(&["CodexLibDumper.so", "", "target.so", "--out=/tmp/Dump1", "--arch=arm32"])),
             Ok(CliAction::Run(CliConfig {
                 meta_path: None,
                 elf_path: "target.so".into(),
@@ -643,7 +643,7 @@ mod tests {
 
         // Explicit --no-meta and --base
         assert_eq!(
-            parse_cli(&sv(&["CodeXDumper.so", "--no-meta", "target.so", "--base", "0x7000"])),
+            parse_cli(&sv(&["CodexLibDumper.so", "--no-meta", "target.so", "--base", "0x7000"])),
             Ok(CliAction::Run(CliConfig {
                 meta_path: None,
                 elf_path: "target.so".into(),
@@ -658,7 +658,7 @@ mod tests {
 
         // Dash skip placeholder with positional out_dir
         assert_eq!(
-            parse_cli(&sv(&["CodeXDumper.so", "-", "target.so", "/tmp/Dump2", "--overwrite"])),
+            parse_cli(&sv(&["CodexLibDumper.so", "-", "target.so", "/tmp/Dump2", "--overwrite"])),
             Ok(CliAction::Run(CliConfig {
                 meta_path: None,
                 elf_path: "target.so".into(),
@@ -674,7 +674,7 @@ mod tests {
         // Metadata + library
         assert_eq!(
             parse_cli(&sv(&[
-                "CodeXDumper.so",
+                "CodexLibDumper.so",
                 "metadata.dat",
                 "target.so",
                 "--out",
@@ -696,7 +696,7 @@ mod tests {
 
     #[test]
     fn test_overwrite_policy_and_demangler() {
-        let base_dir = env::temp_dir().join("codexdumper_unit_policy_test");
+        let base_dir = env::temp_dir().join("codexlibdumper_unit_policy_test");
         let _ = std::fs::remove_dir_all(&base_dir);
         std::fs::create_dir_all(&base_dir).unwrap();
         assert!(validate_output_dir_policy(&base_dir, &["dump.cs"], false).is_ok());
@@ -731,7 +731,7 @@ mod tests {
     fn test_mapped_file_and_win_compat() {
         use crate::codex_metadata::MappedFile;
 
-        let path = env::temp_dir().join("codexdumper_unit_mmap_test.bin");
+        let path = env::temp_dir().join("codexlibdumper_unit_mmap_test.bin");
         let _ = std::fs::remove_file(&path);
         std::fs::write(&path, b"\x7fELFcodex123").unwrap();
         let mf = MappedFile::open(&path).expect("MappedFile::open should succeed");

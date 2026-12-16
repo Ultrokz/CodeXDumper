@@ -258,7 +258,7 @@ error() {
 exit_dumper() {
     clear_screen
     if [ ! -t 1 ]; then
-        warning "Exiting CodeX Dumper."
+        warning "Exiting CodexLibDumper."
     fi
     exit 0
 }
@@ -337,7 +337,7 @@ header() {
         _host_os="$(uname -s 2>/dev/null || printf 'Unix')"
         _host_arch="$(uname -m 2>/dev/null || printf 'unknown')"
         box_kv "Host   :" "${_host_os}/${_host_arch}" "$CYAN"
-        box_kv "Engine :" "$(basename "${DUMPER:-CodeXDumper.so}")" "$WHITE"
+        box_kv "Engine :" "$(basename "${DUMPER:-CodexLibDumper.so}")" "$WHITE"
         box_kv "OutDir :" "${DUMP_ROOT}" "$GRAY"
     fi
     box_bot
@@ -460,9 +460,9 @@ extract_hex_prefix() {
 # ==========================================
 SRC_DUMPER=""
 for _cand_bin in \
-    "$SCRIPT_DIR/Dumpers/CodeXDumper" \
-    "$SCRIPT_DIR/Dumpers/CodeXDumper.so" \
-    "/storage/emulated/0/Dumpers/CodeXDumper.so"
+    "$SCRIPT_DIR/Dumpers/CodexLibDumper" \
+    "$SCRIPT_DIR/Dumpers/CodexLibDumper.so" \
+    "/storage/emulated/0/Dumpers/CodexLibDumper.so"
 do
     if [ -f "$_cand_bin" ]; then
         SRC_DUMPER="$_cand_bin"
@@ -471,7 +471,7 @@ do
 done
 
 if [ -z "$SRC_DUMPER" ]; then
-    error "CodeXDumper binary not found inside $SCRIPT_DIR/Dumpers/."
+    error "CodexLibDumper binary not found inside $SCRIPT_DIR/Dumpers/."
     exit 1
 fi
 
@@ -545,7 +545,7 @@ else
     box_menu_item "3" "X86_64" "amd64 / x64 emulator" "$CYAN" "$WHITE"
     box_menu_item "4" "X86   " "i386 / i686 emulator" "$CYAN" "$WHITE"
     box_mid
-    box_menu_item "5" "EXIT  " "Quit CodeX Dumper" "$RED" "$RED"
+    box_menu_item "5" "EXIT  " "Quit CodexLibDumper" "$RED" "$RED"
     box_bot
     printf '\n'
     while :; do

@@ -88,14 +88,19 @@ echo   %CYAN%[1]%RESET% %WHITE%arm64%RESET%         %DIM%(aarch64 / arm64-v8a)%R
 echo   %CYAN%[2]%RESET% %WHITE%arm32%RESET%         %DIM%(armeabi-v7a / arm)%RESET%
 echo   %CYAN%[3]%RESET% %WHITE%x86_64%RESET%        %DIM%(amd64 / x64 emulator)%RESET%
 echo   %CYAN%[4]%RESET% %WHITE%x86%RESET%           %DIM%(i386 / i686 emulator)%RESET%
+echo   %RED%[5]%RESET% %WHITE%Exit%RESET%          %DIM%(quit CodeX Dumper)%RESET%
 echo.
 
 :ask_arch
 set "RAW_ARCH="
-set /p "RAW_ARCH=  Choose Arch [0-4 | name, ENTER=Auto]: "
+set /p "RAW_ARCH=  Choose Arch [0-5 | exit, ENTER=Auto]: "
+if "%RAW_ARCH%"=="5" goto :do_exit
+if /i "%RAW_ARCH%"=="q" goto :do_exit
+if /i "%RAW_ARCH%"=="quit" goto :do_exit
+if /i "%RAW_ARCH%"=="exit" goto :do_exit
 call :normalize_arch "%RAW_ARCH%"
 if errorlevel 1 (
-    echo   %RED%[ERROR]%RESET% Invalid architecture. Enter 0-4, arm64, arm32, x86_64, or x86.
+    echo   %RED%[ERROR]%RESET% Invalid choice. Enter 0-4, arch name, or 5/exit.
     goto :ask_arch
 )
 
@@ -118,7 +123,10 @@ if not "%~1"=="" (
 if not "%~2"=="" goto :meta_done
 
 set "RAW_META="
-set /p "RAW_META=  Metadata / DWARF [ENTER = ignore | path]: "
+set /p "RAW_META=  Metadata / DWARF [ENTER = ignore | path | exit]: "
+if /i "%RAW_META%"=="q" goto :do_exit
+if /i "%RAW_META%"=="quit" goto :do_exit
+if /i "%RAW_META%"=="exit" goto :do_exit
 if defined RAW_META (
     call :parse_optional_meta "%RAW_META%"
     if errorlevel 1 exit /b 1
@@ -146,7 +154,10 @@ if not "%~2"=="" (
 
 :ask_lib
 set "RAW_LIB="
-set /p "RAW_LIB=  Main Library (.so path): "
+set /p "RAW_LIB=  Main Library (.so path | exit): "
+if /i "%RAW_LIB%"=="q" goto :do_exit
+if /i "%RAW_LIB%"=="quit" goto :do_exit
+if /i "%RAW_LIB%"=="exit" goto :do_exit
 if not defined RAW_LIB (
     echo   %RED%[ERROR]%RESET% Library path cannot be empty.
     goto :ask_lib
@@ -186,7 +197,10 @@ if not "%~1"=="" goto :base_check_prefix
 if not "%~2"=="" goto :base_check_prefix
 
 set "RAW_BASE="
-set /p "RAW_BASE=  Base VA [ENTER=auto | hex]: "
+set /p "RAW_BASE=  Base VA [ENTER=auto | hex | exit]: "
+if /i "%RAW_BASE%"=="q" goto :do_exit
+if /i "%RAW_BASE%"=="quit" goto :do_exit
+if /i "%RAW_BASE%"=="exit" goto :do_exit
 if defined RAW_BASE (
     call :normalize_hex "%RAW_BASE%"
     if errorlevel 1 (
@@ -298,6 +312,10 @@ for %%A in (dump.cs il2cpp.h script.json stringliteral.json dump_log.txt) do (
 if exist "%OUT_DIR%\DummyDll\" echo   [+] DummyDll\ (Managed Stubs)
 echo   Saved  : %OUT_DIR%
 echo   ================================================================
+exit /b 0
+
+:do_exit
+echo   %YELLOW%[!]%RESET% Exiting CodeX Dumper.
 exit /b 0
 
 rem ==========================================

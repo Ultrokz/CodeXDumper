@@ -2,8 +2,12 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-DEFAULT_HOME="${HOME:-$SCRIPT_DIR}"
-DUMP_ROOT="${DUMP_ROOT:-$DEFAULT_HOME/Il2CppDump}"
+if [ -d "/storage/emulated/0" ] && [ -w "/storage/emulated/0" ]; then
+    DEFAULT_ROOT="/storage/emulated/0/il2cppdump"
+else
+    DEFAULT_ROOT="${HOME:-$SCRIPT_DIR}/il2cppdump"
+fi
+DUMP_ROOT="${DUMP_ROOT:-$DEFAULT_ROOT}"
 APP_VERSION="v2.0"
 
 # ==========================================
@@ -187,6 +191,16 @@ step_bar() {
     esac
     printf '\n%b\n' "  ${BLUE}[${_step}/${_total}]${RESET} ${WHITE}${_title}${RESET}  ${_bar}"
     rule
+}
+
+check_exit_cmd() {
+    _chk="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+    case "$_chk" in
+        q|quit|exit)
+            warning "Exiting CodeX Dumper."
+            exit 0
+            ;;
+    esac
 }
 
 normalize_arch() {
@@ -392,13 +406,21 @@ else
     printf '  %b\n' "${CYAN}[1]${RESET} ${WHITE}arm64${RESET}         ${DIM}(aarch64 / arm64-v8a)${RESET}"
     printf '  %b\n' "${CYAN}[2]${RESET} ${WHITE}arm32${RESET}         ${DIM}(armeabi-v7a / arm)${RESET}"
     printf '  %b\n' "${CYAN}[3]${RESET} ${WHITE}x86_64${RESET}        ${DIM}(amd64 / x64 emulator)${RESET}"
-    printf '  %b\n\n' "${CYAN}[4]${RESET} ${WHITE}x86${RESET}           ${DIM}(i386 / i686 emulator)${RESET}"
+    printf '  %b\n' "${CYAN}[4]${RESET} ${WHITE}x86${RESET}           ${DIM}(i386 / i686 emulator)${RESET}"
+    printf '  %b\n\n' "${RED}[5]${RESET} ${WHITE}Exit${RESET}          ${DIM}(quit CodeX Dumper)${RESET}"
     while :; do
-        read_input "  ${WHITE}Choose Arch [0-4 | name, ENTER=Auto]: ${RESET}"
+        read_input "  ${WHITE}Choose Arch [0-5 | exit, ENTER=Auto]: ${RESET}"
+        _arch_chk="$(printf '%s' "$REPLY" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+        case "$_arch_chk" in
+            5|q|quit|exit)
+                warning "Exiting CodeX Dumper."
+                exit 0
+                ;;
+        esac
         if TARGET_ARCH="$(normalize_arch "$REPLY")"; then
             break
         fi
-        error "Invalid architecture '${REPLY}'. Enter 0-4, arm64, arm32, x86_64, or x86"
+        error "Invalid choice '${REPLY}'. Enter 0-4, arch name, or 5/exit"
         [ -t 0 ] || exit 1
     done
 fi
@@ -424,7 +446,8 @@ if [ $# -ge 1 ]; then
             ;;
     esac
 else
-    read_input "  ${WHITE}Metadata / DWARF [ENTER = ignore | path]: ${RESET}"
+    read_input "  ${WHITE}Metadata / DWARF [ENTER = ignore | path | exit]: ${RESET}"
+    check_exit_cmd "$REPLY"
     case "$REPLY" in
         ""|-|none|NONE|skip|SKIP|0) METADATA_FILE="" ;;
         *) METADATA_FILE="$REPLY" ;;
@@ -451,7 +474,8 @@ if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
     LIB_PATH="$(strip_path "$2")"
 else
     while :; do
-        read_input "  ${WHITE}Main Library (.so path): ${RESET}"
+        read_input "  ${WHITE}Main Library (.so path | exit): ${RESET}"
+        check_exit_cmd "$REPLY"
         LIB_PATH="$REPLY"
         if [ -n "$LIB_PATH" ] && [ -f "$LIB_PATH" ]; then
             break
@@ -487,10 +511,11 @@ if [ $# -ge 4 ]; then
 elif [ $# -lt 2 ]; then
     while :; do
         if [ -n "$DEFAULT_ADDR" ]; then
-            read_input "  ${WHITE}Base VA [ENTER=0x$DEFAULT_ADDR | auto | hex]: ${RESET}"
+            read_input "  ${WHITE}Base VA [ENTER=0x$DEFAULT_ADDR | auto | hex | exit]: ${RESET}"
         else
-            read_input "  ${WHITE}Base VA [ENTER=auto | hex]: ${RESET}"
+            read_input "  ${WHITE}Base VA [ENTER=auto | hex | exit]: ${RESET}"
         fi
+        check_exit_cmd "$REPLY"
 
         USER_ADDR="$REPLY"
         if [ -z "$USER_ADDR" ]; then

@@ -142,11 +142,11 @@ Auto.bat
 
 On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `CodeXDumper.so` into a writable executable directory before running; on Linux and macOS, runnable binaries execute directly in place without unnecessary copying. On Windows, `Auto.bat` automatically locates `Dumpers\CodeXDumper.exe` (or `CodeXDumper.exe` / `CodeXDumper-windows-x86_64.exe`). Both launchers walk through 5 direct steps without auto-selecting external files:
 
-1. **Target Architecture (`[1/5]`)** — Select `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, or `[4]` `x86`.
+1. **Target Architecture (`[1/5]`)** — Select `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, `[4]` `x86`, or `[5]` Exit.
 2. **Metadata / DWARF Reference (`[2/5]`)** — Provide a `global-metadata.dat` or DWARF `.so` path, or press `ENTER` (`-`, `none`, `skip`) to run metadata-free.
 3. **Target Library (`[3/5]`)** — Provide the target `.so` path (automatically detects hex-prefixed filenames such as `70001000_libtarget.so`).
 4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
-5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`~/Il2CppDump`, which defaults to `/data/data/com.termux/files/home/Il2CppDump` on Termux, `~/Il2CppDump` on macOS/Linux, and `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
+5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/il2cppdump` on Android, `~/il2cppdump` fallback on macOS/Linux, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
 
 ### 2. Non-Interactive Shell / Batch Invocation
 
@@ -155,8 +155,8 @@ Positional syntax: `<metadata_or_empty> <target.so> <dump_root> <base_hex_or_emp
 Termux, Linux, and macOS examples:
 
 ```sh
-sh Auto.sh "" /path/to/libtarget_x86_64.so "$HOME/Il2CppDump" "" x86_64
-sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so "$HOME/Il2CppDump" 0x70001000 arm64
+sh Auto.sh "" /path/to/libtarget_x86_64.so /storage/emulated/0/il2cppdump "" x86_64
+sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so /storage/emulated/0/il2cppdump 0x70001000 arm64
 ```
 
 Windows examples:

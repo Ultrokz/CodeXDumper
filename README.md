@@ -31,7 +31,6 @@
 ### Linux / macOS / Android (Termux)
 
 ```sh
-# Pipe install (registers `codexdumper` and `CodeXDumper` on PATH)
 curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
 ```
 
@@ -129,13 +128,15 @@ Architecture checking defaults to `auto` (read from the target ELF header) or ca
 
 ### 1. Local Interactive Launchers (`Auto.sh` / `Auto.bat`)
 
+Linux, macOS, and Android (Termux):
+
 ```sh
-# macOS / Linux / Android Termux
 sh Auto.sh
 ```
 
+Windows (Command Prompt / Windows Terminal):
+
 ```bat
-:: Windows (Command Prompt / Windows Terminal)
 Auto.bat
 ```
 
@@ -149,34 +150,35 @@ On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Code
 
 ### 2. Non-Interactive Shell / Batch Invocation
 
+Positional syntax: `<metadata_or_empty> <target.so> <dump_root> <base_hex_or_empty> <arch>`.
+
+Termux, Linux, and macOS examples:
+
 ```sh
-# Syntax:
-# sh Auto.sh "<metadata_or_empty>" "<target.so>" "<dump_root>" "<base_hex_or_empty>" "<arch>"
-
-# Metadata-free x86_64 dump with auto base VA (Termux / Linux / macOS)
 sh Auto.sh "" /path/to/libtarget_x86_64.so "$HOME/Il2CppDump" "" x86_64
-
-# IL2CPP arm64 dump with explicit metadata and base address (Termux / Linux / macOS)
 sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so "$HOME/Il2CppDump" 0x70001000 arm64
 ```
 
+Windows examples:
+
 ```bat
-:: Windows positional arguments mirror Auto.sh identically:
 Auto.bat "" C:\dumps\libtarget_x86_64.so C:\dumps\out "" x86_64
 Auto.bat C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so C:\dumps\out 0x70001000 arm64
 ```
 
 ### 3. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
 
+Unix, macOS, and Termux:
+
 ```sh
-# Unix / Termux
 ./CodeXDumper.so --no-meta /path/to/target.so --arch x86_64 --out ./dump_out
 ./CodeXDumper.so /path/to/global-metadata.dat /path/to/libil2cpp.so --base 0x70001000 --arch arm64 --out ./dump_out
 ./CodeXDumper.so /path/to/unstripped_ref.so /path/to/stripped_target.so --out ./dump_out
 ```
 
+Windows:
+
 ```bat
-:: Windows
 CodeXDumper.exe --no-meta C:\dumps\target.so --arch x86_64 --out C:\dumps\dump_out
 CodeXDumper.exe C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so --base 0x70001000 --arch arm64 --out C:\dumps\dump_out
 CodeXDumper.exe C:\dumps\unstripped_ref.so C:\dumps\stripped_target.so --out C:\dumps\dump_out
@@ -264,17 +266,9 @@ Compile outside `/storage/emulated/0` by pointing `CARGO_TARGET_DIR` to Termux i
 
 ```sh
 export CARGO_TARGET_DIR="$HOME/.cache/codm_target"
-
-# 1. Run unit tests
 cargo test --manifest-path Cargo.toml
-
-# 2. Build optimized stripped release binary (opt-level=3, LTO=thin, panic=abort)
 cargo build --release --manifest-path Cargo.toml
-
-# 3. Install updated binary for Auto.sh
 cp "$CARGO_TARGET_DIR/release/CodeXDumper" Dumpers/CodeXDumper.so
-
-# 4. Validate shell launcher syntax
 sh -n Auto.sh
 ```
 

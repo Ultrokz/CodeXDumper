@@ -33,24 +33,26 @@
 ```sh
 # Pipe install (registers `codexdumper` and `CodeXDumper` on PATH)
 curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
-
-# Or download, execute, and clean up installer
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh -o install.sh && sh install.sh && rm install.sh
-
-# Install and launch immediately
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh -s -- --run
 ```
 
-> Uses the bundled Android `aarch64` binary directly on compatible Termux hosts. On **Linux** and **macOS** (`arm64` Apple Silicon / `x86_64`), checks matching GitHub Releases or compiles natively from source via `cargo` (`git` or `tar`).
+Launch after installation:
+
+```sh
+codexdumper
+```
+
+> On compatible Android (`aarch64` Termux) hosts, `install.sh` uses the bundled `Dumpers/CodeXDumper.so` binary directly. On Linux and macOS (`arm64` / `x86_64`), it checks matching GitHub Releases or compiles natively via `cargo`.
 
 ### Windows (Command Prompt / CMD)
 
 ```bat
-:: Download, install, and remove temporary installer
 curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd && del install.cmd
+```
 
-:: Install and launch immediately
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd --run && del install.cmd
+Launch in a new terminal after installation:
+
+```bat
+codexdumper
 ```
 
 ### Windows (PowerShell)
@@ -59,26 +61,18 @@ curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cm
 irm https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.ps1 | iex
 ```
 
-> Downloads a published `CodeXDumper.exe` release asset if available, or builds `CodeXDumper.exe` automatically from source when Rust (`cargo`) and `git` are installed.
+> Downloads a published `CodeXDumper.exe` release asset when available, or compiles from source when Rust (`cargo`) and `git` are installed.
 
 ### Installed Commands & Paths
 
-| Platform | Install Location | Wrapper / `PATH` Location | Commands Registered |
+| Platform | Install Location | `PATH` Directory | Registered Commands |
 | :--- | :--- | :--- | :--- |
 | **Android (Termux)** | `$HOME/.codexdumper` | `$PREFIX/bin` | `codexdumper`, `CodeXDumper` |
 | **macOS** | `$HOME/.codexdumper` | `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.local/bin` | `codexdumper`, `CodeXDumper` |
 | **Linux** | `$HOME/.codexdumper` | `/usr/local/bin` or `~/.local/bin` | `codexdumper`, `CodeXDumper` |
 | **Windows** | `%LOCALAPPDATA%\CodeXDumper` | `%LOCALAPPDATA%\CodeXDumper\bin` (User `PATH`) | `codexdumper.cmd`, `CodeXDumper.cmd` |
 
-**Installer Flags:**
-- `--run` (or `-Run` in PowerShell / `CODEX_RUN=1`): launch interactive UI (`Auto.sh` / `Auto.bat`) immediately after installation.
-- `--build` (or `-Build` in PowerShell): force native source compilation via `cargo build --release --locked`.
-
-Once installed, launch from any directory with:
-
-```sh
-codexdumper
-```
+**Optional Installer Flags:** `--run` (`-Run` / `CODEX_RUN=1`) launches immediately after install; `--build` (`-Build`) forces native compilation via `cargo build --release --locked`.
 
 ---
 

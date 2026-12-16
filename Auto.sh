@@ -2,7 +2,11 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-STORAGE_ROOT="/storage/emulated/0"
+if [ -d "/storage/emulated/0" ] && [ -w "/storage/emulated/0" ]; then
+    STORAGE_ROOT="/storage/emulated/0"
+else
+    STORAGE_ROOT="${HOME:-$SCRIPT_DIR}"
+fi
 DUMP_ROOT="${DUMP_ROOT:-$STORAGE_ROOT/Il2CppDump}"
 APP_VERSION="v2.0"
 

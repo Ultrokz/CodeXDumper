@@ -81,7 +81,39 @@ Architecture checking defaults to `auto` (read from the target ELF header) or ca
 
 ## Usage
 
-### 1. Interactive Launchers (`Auto.sh` / `Auto.bat`)
+### 1. One-Line Install & Run (Recommended)
+
+#### Android (Termux) / Linux
+```sh
+# Install globally (`codexdumper` and `CodeXDumper` on PATH)
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
+
+# Launch anytime
+codexdumper
+
+# Or install and launch immediately in one command
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh -s -- --run
+```
+
+> Uses the prebuilt Android `aarch64` binary on compatible hosts, or builds automatically from source if `cargo` and `git` are installed.
+
+#### Windows (Command Prompt / CMD)
+```bat
+:: Install globally via curl, run installer, and remove temp script
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd && del install.cmd
+
+:: Install and launch immediately
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd --run && del install.cmd
+```
+
+#### Windows (PowerShell)
+```powershell
+irm https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.ps1 | iex
+```
+
+> Downloads a published `CodeXDumper.exe` release if available, or builds `CodeXDumper.exe` automatically from source when Rust (`cargo`) and `git` are installed. Run `codexdumper` in a new terminal (or `"%LOCALAPPDATA%\CodeXDumper\bin\codexdumper.cmd"` immediately).
+
+### 2. Local Interactive Launchers (`Auto.sh` / `Auto.bat`)
 
 ```sh
 # Android / Termux / Linux
@@ -101,7 +133,7 @@ On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Dump
 4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
 5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump` on Android, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
 
-### 2. Non-Interactive Shell / Batch Invocation
+### 3. Non-Interactive Shell / Batch Invocation
 
 ```sh
 # Syntax:
@@ -120,7 +152,7 @@ Auto.bat "" C:\dumps\libtarget_x86_64.so C:\dumps\out "" x86_64
 Auto.bat C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so C:\dumps\out 0x70001000 arm64
 ```
 
-### 3. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
+### 4. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
 
 ```sh
 # Unix / Termux
@@ -201,8 +233,6 @@ cargo build --release --locked --manifest-path Cargo.toml
 copy /Y target\release\CodeXDumper.exe Dumpers\CodeXDumper.exe
 ```
 
-GitHub Actions (`.github/workflows/build.yml`) also builds and verifies both Windows (`CodeXDumper-windows-x86_64.exe`) and Linux (`CodeXDumper-linux-x86_64`) release artifacts automatically on push.
-
 ### Termux / Android ARM64
 
 Compile outside `/storage/emulated/0` by pointing `CARGO_TARGET_DIR` to Termux internal storage (`$HOME`) so Cargo links and executes binaries natively:
@@ -229,11 +259,12 @@ sh -n Auto.sh
 
 ```text
 .
-├── .github/workflows/
-│   └── build.yml            # CI build & verification for Windows and Linux
-├── .gitattributes           # Line-ending rules (CRLF for .bat, LF for .sh/.rs)
+├── .gitattributes           # Line-ending rules (CRLF for .bat/.ps1, LF for .sh/.rs)
 ├── Auto.bat                 # Windows cmd launcher & sequential DumpN workspace manager
 ├── Auto.sh                  # POSIX /bin/sh terminal UI and workspace manager
+├── install.cmd              # Windows cmd one-line installer (`curl ... && install.cmd && del install.cmd`)
+├── install.ps1              # Windows PowerShell one-line installer (`irm ... | iex`)
+├── install.sh               # Android / Termux / Linux one-line installer (`curl ... | sh`)
 ├── Cargo.toml               # Rust crate configuration (codex_dumper -> CodeXDumper)
 ├── Cargo.lock
 ├── Dumpers/

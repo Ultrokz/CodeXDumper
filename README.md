@@ -9,7 +9,7 @@
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-green?style=flat-square)](#building-from-source)
 [![Architectures](https://img.shields.io/badge/ELF%20Arch-ARM64%20%7C%20ARM32%20%7C%20x86__64%20%7C%20x86-lightgrey?style=flat-square)](#supported-architectures)
 
-[Overview](#overview) · [Architecture](#architecture) · [Supported Architectures](#supported-architectures) · [Usage](#usage) · [CLI Reference](#cli-reference) · [Output Artifacts](#output-artifacts) · [Build](#building-from-source)
+[Overview](#overview) · [Installation](#installation) · [Architecture](#architecture) · [Supported Architectures](#supported-architectures) · [Usage](#usage) · [CLI Reference](#cli-reference) · [Output Artifacts](#output-artifacts) · [Build](#building-from-source)
 
 </div>
 
@@ -27,6 +27,62 @@
 - **Resilient Memory & Disk ELF Handling** — Combines embedded DWARF (`.debug_info` / `.debug_abbrev`), `.eh_frame` FDE function bounds, `.dynsym` / `.symtab` symbol tables, Itanium C++ demangling, RTTI vtables, `.init_array`, and relocations.
 - **Android `noexec` Aware Launcher** — Automatically stages the native binary into an executable workspace directory (`$HOME`, `$TMPDIR`, `/data/local/tmp`, or MT Manager paths) while isolating each run inside sequential `Dump0`, `Dump1`, ... directories.
 - **Non-Destructive Output Policy** — Refuses to overwrite existing dump artifacts in a destination folder unless `--overwrite` is explicitly specified.
+
+---
+
+## Installation
+
+### Linux / macOS / Android (Termux)
+
+```sh
+# Pipe install (registers `codexdumper` and `CodeXDumper` on PATH)
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
+
+# Or download, execute, and clean up installer
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh -o install.sh && sh install.sh && rm install.sh
+
+# Install and launch immediately
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh -s -- --run
+```
+
+> Uses the bundled Android `aarch64` binary directly on compatible Termux hosts. On **Linux** and **macOS** (`arm64` Apple Silicon / `x86_64`), checks matching GitHub Releases or compiles natively from source via `cargo` (`git` or `tar`).
+
+### Windows (Command Prompt / CMD)
+
+```bat
+:: Download, install, and remove temporary installer
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd && del install.cmd
+
+:: Install and launch immediately
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd --run && del install.cmd
+```
+
+### Windows (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.ps1 | iex
+```
+
+> Downloads a published `CodeXDumper.exe` release asset if available, or builds `CodeXDumper.exe` automatically from source when Rust (`cargo`) and `git` are installed.
+
+### Installed Commands & Paths
+
+| Platform | Install Location | Wrapper / `PATH` Location | Commands Registered |
+| :--- | :--- | :--- | :--- |
+| **Android (Termux)** | `$HOME/.codexdumper` | `$PREFIX/bin` | `codexdumper`, `CodeXDumper` |
+| **macOS** | `$HOME/.codexdumper` | `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.local/bin` | `codexdumper`, `CodeXDumper` |
+| **Linux** | `$HOME/.codexdumper` | `/usr/local/bin` or `~/.local/bin` | `codexdumper`, `CodeXDumper` |
+| **Windows** | `%LOCALAPPDATA%\CodeXDumper` | `%LOCALAPPDATA%\CodeXDumper\bin` (User `PATH`) | `codexdumper.cmd`, `CodeXDumper.cmd` |
+
+**Installer Flags:**
+- `--run` (or `-Run` in PowerShell / `CODEX_RUN=1`): launch interactive UI (`Auto.sh` / `Auto.bat`) immediately after installation.
+- `--build` (or `-Build` in PowerShell): force native source compilation via `cargo build --release --locked`.
+
+Once installed, launch from any directory with:
+
+```sh
+codexdumper
+```
 
 ---
 
@@ -81,42 +137,7 @@ Architecture checking defaults to `auto` (read from the target ELF header) or ca
 
 ## Usage
 
-### 1. One-Line Install & Run (Recommended)
-
-#### Linux / macOS / Android (Termux)
-```sh
-# One-line pipe install (`codexdumper` and `CodeXDumper` on PATH)
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
-
-# Or download-run-cleanup style (matching Windows)
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh -o install.sh && sh install.sh && rm install.sh
-
-# Install and launch immediately
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh -s -- --run
-
-# Launch anytime afterwards
-codexdumper
-```
-
-> On Android `aarch64` (`Termux`), the installer verifies the bundled `Dumpers/CodeXDumper.so` binary immediately. On **Linux** and **macOS** (`arm64` Apple Silicon / `x86_64`), it checks matching GitHub Releases or compiles natively from source via `cargo` (`tar` or `git` supported; places commands in `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.local/bin`).
-
-#### Windows (Command Prompt / CMD)
-```bat
-:: Install globally via curl, run installer, and remove temp script
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd && del install.cmd
-
-:: Install and launch immediately
-curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.cmd -o install.cmd && install.cmd --run && del install.cmd
-```
-
-#### Windows (PowerShell)
-```powershell
-irm https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.ps1 | iex
-```
-
-> Downloads a published `CodeXDumper.exe` release if available, or builds `CodeXDumper.exe` automatically from source when Rust (`cargo`) and `git` are installed. Run `codexdumper` in a new terminal (or `"%LOCALAPPDATA%\CodeXDumper\bin\codexdumper.cmd"` immediately).
-
-### 2. Local Interactive Launchers (`Auto.sh` / `Auto.bat`)
+### 1. Local Interactive Launchers (`Auto.sh` / `Auto.bat`)
 
 ```sh
 # macOS / Linux / Android Termux
@@ -136,7 +157,7 @@ On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Code
 4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
 5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump` on Android, `~/Il2CppDump` on macOS/Linux, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
 
-### 3. Non-Interactive Shell / Batch Invocation
+### 2. Non-Interactive Shell / Batch Invocation
 
 ```sh
 # Syntax:
@@ -155,7 +176,7 @@ Auto.bat "" C:\dumps\libtarget_x86_64.so C:\dumps\out "" x86_64
 Auto.bat C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so C:\dumps\out 0x70001000 arm64
 ```
 
-### 4. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
+### 3. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
 
 ```sh
 # Unix / Termux

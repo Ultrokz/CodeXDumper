@@ -288,23 +288,28 @@ arch_label() {
     esac
 }
 
+clear_screen() {
+    if [ -t 1 ] && [ "${CODEX_NO_CLEAR:-0}" != "1" ]; then
+        printf '\033[H\033[2J'
+    fi
+}
+
 header() {
     _mode="${1:-full}"
     if [ "$_mode" = "full" ]; then
-        [ -t 1 ] && clear 2>/dev/null || true
-    fi
-
-    if [ "$BOX_W" -ge 54 ]; then
-        _indent=$(( (BOX_W - 43) / 2 ))
-        _pad="$(repeat_char ' ' "$_indent")"
-        printf '\n'
-        printf '%b\n' "${G1}${_pad} ██████╗ ██████╗ ██████╗ ███████╗██╗  ██╗${RESET}"
-        printf '%b\n' "${G2}${_pad}██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝${RESET}"
-        printf '%b\n' "${G3}${_pad}██║     ██║   ██║██║  ██║█████╗   ╚███╔╝ ${RESET}"
-        printf '%b\n' "${G4}${_pad}██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ ${RESET}"
-        printf '%b\n' "${G5}${_pad}╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗${RESET}"
-        printf '%b\n' "${G6}${_pad} ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝${RESET}"
-        printf '\n'
+        clear_screen
+        if [ "$BOX_W" -ge 54 ]; then
+            _indent=$(( (BOX_W - 43) / 2 ))
+            _pad="$(repeat_char ' ' "$_indent")"
+            printf '\n'
+            printf '%b\n' "${G1}${_pad} ██████╗ ██████╗ ██████╗ ███████╗██╗  ██╗${RESET}"
+            printf '%b\n' "${G2}${_pad}██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝${RESET}"
+            printf '%b\n' "${G3}${_pad}██║     ██║   ██║██║  ██║█████╗   ╚███╔╝ ${RESET}"
+            printf '%b\n' "${G4}${_pad}██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ ${RESET}"
+            printf '%b\n' "${G5}${_pad}╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗${RESET}"
+            printf '%b\n' "${G6}${_pad} ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝${RESET}"
+            printf '\n'
+        fi
     fi
 
     box_top
@@ -315,14 +320,56 @@ header() {
     [ "$_tpad" -lt 1 ] && _tpad=1
     _tsp="$(repeat_char ' ' "$_tpad")"
     printf '%b\n' "${BORDER}│${RESET} ${GREEN}●${RESET} ${WHITE}CodeX DUMPER ${APP_VERSION}${RESET} ${MUTED}·${RESET} ${MAGENTA}@CodeXOIX${RESET}${_tsp}${PILL_OK}${_badge_txt}${RESET} ${BORDER}│${RESET}"
-    box_line_plain "  IL2CPP Metadata · DWARF · Native ELF32/ELF64" "$GRAY"
-    box_mid
-    _host_os="$(uname -s 2>/dev/null || printf 'Unix')"
-    _host_arch="$(uname -m 2>/dev/null || printf 'unknown')"
-    box_kv "Host   :" "${_host_os}/${_host_arch}" "$CYAN"
-    box_kv "Engine :" "$(basename "${DUMPER:-CodeXDumper.so}")" "$WHITE"
-    box_kv "OutDir :" "${DUMP_ROOT}" "$GRAY"
+    if [ "$_mode" = "full" ]; then
+        box_line_plain "  IL2CPP Metadata · DWARF · Native ELF32/ELF64" "$GRAY"
+        box_mid
+        _host_os="$(uname -s 2>/dev/null || printf 'Unix')"
+        _host_arch="$(uname -m 2>/dev/null || printf 'unknown')"
+        box_kv "Host   :" "${_host_os}/${_host_arch}" "$CYAN"
+        box_kv "Engine :" "$(basename "${DUMPER:-CodeXDumper.so}")" "$WHITE"
+        box_kv "OutDir :" "${DUMP_ROOT}" "$GRAY"
+    fi
     box_bot
+}
+
+STEP1_DONE=0
+STEP2_DONE=0
+STEP3_DONE=0
+STEP4_DONE=0
+
+render_completed_summary() {
+    [ "$STEP1_DONE" -eq 0 ] && return
+    printf '\n'
+    box_top
+    [ "$STEP1_DONE" -eq 1 ] && box_kv "✓ Arch :" "$TARGET_ARCH_LABEL" "$CYAN"
+    if [ "$STEP2_DONE" -eq 1 ]; then
+        if [ -n "${METADATA_FILE:-}" ]; then
+            box_kv "✓ Meta :" "$(basename "$METADATA_FILE") ($(human_size "$METADATA_FILE"))" "$GREEN"
+        else
+            box_kv "! Meta :" "Ignored (Metadata-Free Mode)" "$YELLOW"
+        fi
+    fi
+    [ "$STEP3_DONE" -eq 1 ] && box_kv "✓ Lib  :" "$(basename "$LIB_PATH") ($(human_size "$LIB_PATH"))" "$WHITE"
+    if [ "$STEP4_DONE" -eq 1 ]; then
+        if [ -n "${START_ADDRESS:-}" ]; then
+            box_kv "✓ Base :" "0x$START_ADDRESS" "$CYAN"
+        else
+            box_kv "* Base :" "Auto-Detect" "$CYAN"
+        fi
+    fi
+    box_bot
+}
+
+transition_step() {
+    _ts_n="$1"
+    _ts_tot="$2"
+    _ts_title="$3"
+    if [ "${INTERACTIVE_UI:-0}" -eq 1 ] && [ -t 1 ]; then
+        clear_screen
+        header compact
+        render_completed_summary
+    fi
+    step_bar "$_ts_n" "$_ts_tot" "$_ts_title"
 }
 
 render_log_line() {
@@ -459,6 +506,9 @@ if [ $# -ge 3 ] && [ -n "${3:-}" ]; then
     DUMP_ROOT="$(strip_path "$3")"
 fi
 
+INTERACTIVE_UI=0
+[ $# -eq 0 ] && INTERACTIVE_UI=1
+
 header full
 success "Engine ready (${WHITE}$(basename "$DUMPER")${RESET}, ${DIM}$(human_size "$DUMPER")${RESET})"
 
@@ -505,12 +555,15 @@ else
 fi
 
 TARGET_ARCH_LABEL="$(arch_label "$TARGET_ARCH")"
-success "Arch selected: ${WHITE}${TARGET_ARCH_LABEL}${RESET}"
+STEP1_DONE=1
+if [ "$INTERACTIVE_UI" -eq 0 ] || [ ! -t 1 ]; then
+    success "Arch selected: ${WHITE}${TARGET_ARCH_LABEL}${RESET}"
+fi
 
 # ==========================================
 #        STEP 2: METADATA / DWARF REF
 # ==========================================
-step_bar 2 5 "METADATA / DWARF (OPTIONAL)"
+transition_step 2 5 "METADATA / DWARF (OPTIONAL)"
 METADATA_FILE=""
 
 if [ $# -ge 1 ]; then
@@ -538,16 +591,19 @@ if [ -n "$METADATA_FILE" ] && [ ! -f "$METADATA_FILE" ]; then
     exit 1
 fi
 
-if [ -n "$METADATA_FILE" ]; then
-    success "Reference: ${WHITE}$(basename "$METADATA_FILE")${RESET} ${DIM}($(human_size "$METADATA_FILE"))${RESET}"
-else
-    warning "Metadata / DWARF ignored (Metadata-Free Native Mode)"
+STEP2_DONE=1
+if [ "$INTERACTIVE_UI" -eq 0 ] || [ ! -t 1 ]; then
+    if [ -n "$METADATA_FILE" ]; then
+        success "Reference: ${WHITE}$(basename "$METADATA_FILE")${RESET} ${DIM}($(human_size "$METADATA_FILE"))${RESET}"
+    else
+        warning "Metadata / DWARF ignored (Metadata-Free Native Mode)"
+    fi
 fi
 
 # ==========================================
 #         STEP 3: MAIN TARGET LIBRARY
 # ==========================================
-step_bar 3 5 "TARGET LIBRARY (.SO)"
+transition_step 3 5 "TARGET LIBRARY (.SO)"
 
 if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
     LIB_PATH="$(strip_path "$2")"
@@ -570,12 +626,15 @@ if [ ! -f "$LIB_PATH" ]; then
     exit 1
 fi
 
-success "Target: ${WHITE}$(basename "$LIB_PATH")${RESET} ${DIM}($(human_size "$LIB_PATH"))${RESET}"
+STEP3_DONE=1
+if [ "$INTERACTIVE_UI" -eq 0 ] || [ ! -t 1 ]; then
+    success "Target: ${WHITE}$(basename "$LIB_PATH")${RESET} ${DIM}($(human_size "$LIB_PATH"))${RESET}"
+fi
 
 # ==========================================
 #          STEP 4: BASE ADDRESS
 # ==========================================
-step_bar 4 5 "BASE ADDRESS"
+transition_step 4 5 "BASE ADDRESS"
 
 DEFAULT_ADDR="$(extract_hex_prefix "$LIB_PATH")"
 START_ADDRESS="$DEFAULT_ADDR"
@@ -627,14 +686,24 @@ if [ -n "$START_ADDRESS" ]; then
             exit 1
             ;;
     esac
-    success "Base VA: ${WHITE}0x$START_ADDRESS${RESET}"
+    STEP4_DONE=1
+    if [ "$INTERACTIVE_UI" -eq 0 ] || [ ! -t 1 ]; then
+        success "Base VA: ${WHITE}0x$START_ADDRESS${RESET}"
+    fi
 else
-    info "Base VA: ${WHITE}Auto-Detect${RESET}"
+    STEP4_DONE=1
+    if [ "$INTERACTIVE_UI" -eq 0 ] || [ ! -t 1 ]; then
+        info "Base VA: ${WHITE}Auto-Detect${RESET}"
+    fi
 fi
 
 # ==========================================
 #          STEP 5: OUTPUT FOLDER
 # ==========================================
+if [ "$INTERACTIVE_UI" -eq 1 ] && [ -t 1 ]; then
+    clear_screen
+    header compact
+fi
 step_bar 5 5 "OUTPUT FOLDER"
 
 if ! mkdir -p "$DUMP_ROOT"; then

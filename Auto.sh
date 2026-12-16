@@ -2,12 +2,8 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-if [ -d "/storage/emulated/0" ] && [ -w "/storage/emulated/0" ]; then
-    STORAGE_ROOT="/storage/emulated/0"
-else
-    STORAGE_ROOT="${HOME:-$SCRIPT_DIR}"
-fi
-DUMP_ROOT="${DUMP_ROOT:-$STORAGE_ROOT/Il2CppDump}"
+DEFAULT_HOME="${HOME:-$SCRIPT_DIR}"
+DUMP_ROOT="${DUMP_ROOT:-$DEFAULT_HOME/Il2CppDump}"
 APP_VERSION="v2.0"
 
 # ==========================================
@@ -319,7 +315,7 @@ SRC_DUMPER=""
 for _cand_bin in \
     "$SCRIPT_DIR/Dumpers/CodeXDumper" \
     "$SCRIPT_DIR/Dumpers/CodeXDumper.so" \
-    "$STORAGE_ROOT/Dumpers/CodeXDumper.so"
+    "/storage/emulated/0/Dumpers/CodeXDumper.so"
 do
     if [ -f "$_cand_bin" ]; then
         SRC_DUMPER="$_cand_bin"

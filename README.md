@@ -145,7 +145,7 @@ On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Code
 2. **Metadata / DWARF Reference (`[2/5]`)** — Provide a `global-metadata.dat` or DWARF `.so` path, or press `ENTER` (`-`, `none`, `skip`) to run metadata-free.
 3. **Target Library (`[3/5]`)** — Provide the target `.so` path (automatically detects hex-prefixed filenames such as `70001000_libtarget.so`).
 4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
-5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump` on Android, `~/Il2CppDump` on macOS/Linux, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
+5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`~/Il2CppDump`, which defaults to `/data/data/com.termux/files/home/Il2CppDump` on Termux, `~/Il2CppDump` on macOS/Linux, and `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
 
 ### 2. Non-Interactive Shell / Batch Invocation
 
@@ -153,11 +153,11 @@ On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Code
 # Syntax:
 # sh Auto.sh "<metadata_or_empty>" "<target.so>" "<dump_root>" "<base_hex_or_empty>" "<arch>"
 
-# Metadata-free x86_64 dump with auto base VA (Unix / Termux)
-sh Auto.sh "" /path/to/libtarget_x86_64.so /storage/emulated/0/Il2CppDump "" x86_64
+# Metadata-free x86_64 dump with auto base VA (Termux / Linux / macOS)
+sh Auto.sh "" /path/to/libtarget_x86_64.so "$HOME/Il2CppDump" "" x86_64
 
-# IL2CPP arm64 dump with explicit metadata and base address (Unix / Termux)
-sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so /storage/emulated/0/Il2CppDump 0x70001000 arm64
+# IL2CPP arm64 dump with explicit metadata and base address (Termux / Linux / macOS)
+sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so "$HOME/Il2CppDump" 0x70001000 arm64
 ```
 
 ```bat

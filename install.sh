@@ -73,6 +73,12 @@ clear_quarantine() {
 HOST_OS="$(uname -s 2>/dev/null || printf 'Linux')"
 HOST_ARCH="$(uname -m 2>/dev/null || printf 'unknown')"
 
+# Termux reports Linux via uname; treat it as Android so the bundled aarch64
+# binary is selected instead of a glibc release or a native rebuild.
+if [ "$HOST_OS" = "Linux" ] && { [ -n "${TERMUX_VERSION:-}" ] || [ -d "/data/data/com.termux/files/usr" ] || [ "$(uname -o 2>/dev/null || true)" = "Android" ]; }; then
+    HOST_OS="Android"
+fi
+
 # Detect writable bin directory on PATH
 if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ] && [ -w "$PREFIX/bin" ]; then
     BIN_DIR="$PREFIX/bin"

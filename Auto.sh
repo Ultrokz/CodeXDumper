@@ -38,7 +38,7 @@ fi
 detect_cols() {
     _c=""
     if [ -t 1 ] && command -v stty >/dev/null 2>&1; then
-        _sz="$(stty size 2>/dev/null || true)"
+        _sz="$(stty size 2>/dev/null || stty size < /dev/tty 2>/dev/null || true)"
         case "$_sz" in
             *" "*) _c="${_sz##* }" ;;
         esac
@@ -178,6 +178,21 @@ error() {
     printf '%b\n' "  ${RED}[ERROR]${RESET} $*" >&2
 }
 
+step_bar() {
+    _step="$1"
+    _total="$2"
+    _title="$3"
+    case "$_step" in
+        1) _bar="${CYAN}██${DIM}──────────${RESET} ${WHITE}20%${RESET}" ;;
+        2) _bar="${CYAN}█████${DIM}───────${RESET} ${WHITE}40%${RESET}" ;;
+        3) _bar="${CYAN}███████${DIM}─────${RESET} ${WHITE}60%${RESET}" ;;
+        4) _bar="${CYAN}██████████${DIM}──${RESET} ${WHITE}80%${RESET}" ;;
+        *) _bar="${GREEN}████████████${RESET} ${GREEN}100%${RESET}" ;;
+    esac
+    printf '\n%b\n' "  ${BLUE}[${_step}/${_total}]${RESET} ${WHITE}${_title}${RESET}  ${_bar}"
+    rule
+}
+
 normalize_arch() {
     _raw="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
     case "$_raw" in
@@ -229,8 +244,10 @@ header() {
     printf '%b\n' "${CYAN}│${RESET} ${WHITE}CodeX DUMPER ${APP_VERSION}${RESET} ${DIM}·${RESET} ${MAGENTA}@CodeXOIX${RESET}${_tsp} ${CYAN}│${RESET}"
     box_line_plain "IL2CPP Metadata · DWARF · Native ELF32/ELF64" "$GRAY"
     box_mid
-    box_kv "Host   :" "$(uname -m 2>/dev/null || printf 'arm64')" "$CYAN"
-    box_kv "Engine :" "CodeXDumper.so" "$WHITE"
+    _host_os="$(uname -s 2>/dev/null || printf 'Unix')"
+    _host_arch="$(uname -m 2>/dev/null || printf 'unknown')"
+    box_kv "Host   :" "${_host_os}/${_host_arch}" "$CYAN"
+    box_kv "Engine :" "$(basename "${DUMPER:-CodeXDumper.so}")" "$WHITE"
     box_kv "OutDir :" "${DUMP_ROOT}" "$GRAY"
     box_bot
 }
@@ -298,59 +315,72 @@ extract_hex_prefix() {
 # ==========================================
 #          EXECUTION ENVIRONMENT
 # ==========================================
-EXEC_DIR=""
-
-for cand in "${HOME:-}" "${TMPDIR:-}" \
-    "/data/data/com.termux/files/home" \
-    "/data/local/tmp" \
-    "/data/data/bin.mt.plus/files" \
-    "/data/data/bin.mt.plus/cache" \
-    "/data/user/0/bin.mt.plus/files" \
-    "/data/user/0/bin.mt.plus/cache"
+SRC_DUMPER=""
+for _cand_bin in \
+    "$SCRIPT_DIR/Dumpers/CodeXDumper" \
+    "$SCRIPT_DIR/Dumpers/CodeXDumper.so" \
+    "$STORAGE_ROOT/Dumpers/CodeXDumper.so"
 do
-    if [ -n "$cand" ] && [ "$cand" != "/" ] &&
-       [ -d "$cand" ] && [ -w "$cand" ]; then
-        EXEC_DIR="$cand"
+    if [ -f "$_cand_bin" ]; then
+        SRC_DUMPER="$_cand_bin"
         break
     fi
 done
 
-if [ -z "$EXEC_DIR" ]; then
-    error "No writable execution directory found."
+if [ -z "$SRC_DUMPER" ]; then
+    error "CodeXDumper binary not found inside $SCRIPT_DIR/Dumpers/."
     exit 1
 fi
 
-DUMPER="$EXEC_DIR/CodeXDumper.so"
+DUMPER=""
+if [ -x "$SRC_DUMPER" ] && "$SRC_DUMPER" --help >/dev/null 2>&1; then
+    DUMPER="$SRC_DUMPER"
+else
+    EXEC_DIR=""
+    for cand in "${CODEX_EXEC_DIR:-}" "${TMPDIR:-}" "${HOME:-}" \
+        "/data/data/com.termux/files/home" \
+        "/data/local/tmp" \
+        "/tmp" \
+        "/data/data/bin.mt.plus/files" \
+        "/data/data/bin.mt.plus/cache" \
+        "/data/user/0/bin.mt.plus/files" \
+        "/data/user/0/bin.mt.plus/cache"
+    do
+        if [ -n "$cand" ] && [ "$cand" != "/" ] &&
+           [ -d "$cand" ] && [ -w "$cand" ]; then
+            EXEC_DIR="$cand"
+            break
+        fi
+    done
 
-SRC_DUMPER="$SCRIPT_DIR/Dumpers/CodeXDumper.so"
-if [ ! -f "$SRC_DUMPER" ]; then
-    SRC_DUMPER="$STORAGE_ROOT/Dumpers/CodeXDumper.so"
-fi
-if [ ! -f "$SRC_DUMPER" ]; then
-    error "CodeXDumper.so not found."
-    exit 1
-fi
+    if [ -z "$EXEC_DIR" ]; then
+        error "No writable execution directory found."
+        exit 1
+    fi
 
-if ! cp -f "$SRC_DUMPER" "$DUMPER"; then
-    error "Unable to copy CodeXDumper.so to $EXEC_DIR."
-    exit 1
-fi
+    DUMPER="$EXEC_DIR/$(basename "$SRC_DUMPER")"
+    if ! cp -f "$SRC_DUMPER" "$DUMPER"; then
+        error "Unable to copy $(basename "$SRC_DUMPER") to $EXEC_DIR."
+        exit 1
+    fi
 
-chmod 755 "$DUMPER" || {
-    error "Unable to set executable permissions on $DUMPER."
-    exit 1
-}
+    chmod 755 "$DUMPER" || {
+        error "Unable to set executable permissions on $DUMPER."
+        exit 1
+    }
+fi
 
 if [ $# -ge 3 ] && [ -n "${3:-}" ]; then
     DUMP_ROOT="$(strip_path "$3")"
 fi
 
 header full
-success "Engine ready (${WHITE}CodeXDumper.so${RESET}, ${DIM}$(human_size "$DUMPER")${RESET})"
+success "Engine ready (${WHITE}$(basename "$DUMPER")${RESET}, ${DIM}$(human_size "$DUMPER")${RESET})"
 
 # ==========================================
 #        STEP 1: TARGET ARCHITECTURE
 # ==========================================
+step_bar 1 5 "TARGET ARCHITECTURE"
 
 TARGET_ARCH="auto"
 
@@ -383,6 +413,7 @@ success "Arch selected: ${WHITE}${TARGET_ARCH_LABEL}${RESET}"
 # ==========================================
 #        STEP 2: METADATA / DWARF REF
 # ==========================================
+step_bar 2 5 "METADATA / DWARF (OPTIONAL)"
 METADATA_FILE=""
 
 if [ $# -ge 1 ]; then
@@ -418,6 +449,7 @@ fi
 # ==========================================
 #         STEP 3: MAIN TARGET LIBRARY
 # ==========================================
+step_bar 3 5 "TARGET LIBRARY (.SO)"
 
 if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
     LIB_PATH="$(strip_path "$2")"
@@ -442,8 +474,9 @@ fi
 success "Target: ${WHITE}$(basename "$LIB_PATH")${RESET} ${DIM}($(human_size "$LIB_PATH"))${RESET}"
 
 # ==========================================
-#          STEP 3: BASE ADDRESS
+#          STEP 4: BASE ADDRESS
 # ==========================================
+step_bar 4 5 "BASE ADDRESS"
 
 DEFAULT_ADDR="$(extract_hex_prefix "$LIB_PATH")"
 START_ADDRESS="$DEFAULT_ADDR"
@@ -500,8 +533,9 @@ else
 fi
 
 # ==========================================
-#        STEP 4: OUTPUT ALLOCATION
+#          STEP 5: OUTPUT FOLDER
 # ==========================================
+step_bar 5 5 "OUTPUT FOLDER"
 
 if ! mkdir -p "$DUMP_ROOT"; then
     error "Cannot create output root: $DUMP_ROOT"
@@ -555,7 +589,7 @@ box_kv "Log    :" "$LOG_FILE" "$GRAY"
 box_bot
 printf '\n'
 
-info "Executing ${WHITE}CodeXDumper.so${RESET}..."
+info "Executing ${WHITE}$(basename "$DUMPER")${RESET}..."
 rule
 
 if [ -n "$METADATA_FILE" ]; then

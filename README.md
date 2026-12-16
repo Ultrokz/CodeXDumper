@@ -6,7 +6,7 @@
 
 [![Language](https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust)](Cargo.toml)
 [![Launchers](https://img.shields.io/badge/Launchers-POSIX%20sh%20%7C%20Windows%20cmd-blue?style=flat-square)](#usage)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Android%20%7C%20Linux-green?style=flat-square)](#building-from-source)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-green?style=flat-square)](#building-from-source)
 [![Architectures](https://img.shields.io/badge/ELF%20Arch-ARM64%20%7C%20ARM32%20%7C%20x86__64%20%7C%20x86-lightgrey?style=flat-square)](#supported-architectures)
 
 [Overview](#overview) · [Architecture](#architecture) · [Supported Architectures](#supported-architectures) · [Usage](#usage) · [CLI Reference](#cli-reference) · [Output Artifacts](#output-artifacts) · [Build](#building-from-source)
@@ -17,11 +17,11 @@
 
 ## Overview
 
-**CodeXDumper** pairs a cross-platform native Rust analyzer ([`CodeXDumper.so`](Dumpers/CodeXDumper.so) / `CodeXDumper.exe`) with interactive launchers for **Windows** ([`Auto.bat`](Auto.bat)) and **Android / Termux / Linux** ([`Auto.sh`](Auto.sh)).
+**CodeXDumper** pairs a cross-platform native Rust analyzer ([`CodeXDumper.so`](Dumpers/CodeXDumper.so) / `CodeXDumper` / `CodeXDumper.exe`) with interactive launchers for **macOS, Linux, Android/Termux** ([`Auto.sh`](Auto.sh)) and **Windows** ([`Auto.bat`](Auto.bat)).
 
 ### Core Capabilities
 
-- **Cross-Platform Native Engine** — Zero external crate dependencies; uses Win32 file mapping (`CreateFileMappingW` / `MapViewOfFile`) on Windows and POSIX `mmap` on Unix/Android, plus standard-library terminal detection (`std::io::IsTerminal`).
+- **Cross-Platform Native Engine** — Zero external crate dependencies; uses POSIX `mmap` on macOS/Linux/Android, Win32 file mapping (`CreateFileMappingW` / `MapViewOfFile`) on Windows, and standard-library terminal detection (`std::io::IsTerminal`).
 - **Multi-Architecture ELF32/ELF64 Support** — Validates and analyzes little-endian `arm64`, `arm32`, `x86_64`, and `x86` shared objects from any host OS, with optional strict architecture enforcement (`--arch`).
 - **Three Analysis Modes** — Supports IL2CPP `global-metadata.dat` dumping, external DWARF reference `.so` layout matching, and metadata-free standalone ELF inspection without fabricating missing metadata.
 - **Resilient Memory & Disk ELF Handling** — Combines embedded DWARF (`.debug_info` / `.debug_abbrev`), `.eh_frame` FDE function bounds, `.dynsym` / `.symtab` symbol tables, Itanium C++ demangling, RTTI vtables, `.init_array`, and relocations.
@@ -83,19 +83,22 @@ Architecture checking defaults to `auto` (read from the target ELF header) or ca
 
 ### 1. One-Line Install & Run (Recommended)
 
-#### Android (Termux) / Linux
+#### Linux / macOS / Android (Termux)
 ```sh
-# Install globally (`codexdumper` and `CodeXDumper` on PATH)
+# One-line pipe install (`codexdumper` and `CodeXDumper` on PATH)
 curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh
 
-# Launch anytime
-codexdumper
+# Or download-run-cleanup style (matching Windows)
+curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh -o install.sh && sh install.sh && rm install.sh
 
-# Or install and launch immediately in one command
+# Install and launch immediately
 curl -fsSL https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.sh | sh -s -- --run
+
+# Launch anytime afterwards
+codexdumper
 ```
 
-> Uses the prebuilt Android `aarch64` binary on compatible hosts, or builds automatically from source if `cargo` and `git` are installed.
+> On Android `aarch64` (`Termux`), the installer verifies the bundled `Dumpers/CodeXDumper.so` binary immediately. On **Linux** and **macOS** (`arm64` Apple Silicon / `x86_64`), it checks matching GitHub Releases or compiles natively from source via `cargo` (`tar` or `git` supported; places commands in `/opt/homebrew/bin`, `/usr/local/bin`, or `~/.local/bin`).
 
 #### Windows (Command Prompt / CMD)
 ```bat
@@ -116,7 +119,7 @@ irm https://raw.githubusercontent.com/Ultrokz/CodeXDumper/main/install.ps1 | iex
 ### 2. Local Interactive Launchers (`Auto.sh` / `Auto.bat`)
 
 ```sh
-# Android / Termux / Linux
+# macOS / Linux / Android Termux
 sh Auto.sh
 ```
 
@@ -125,13 +128,13 @@ sh Auto.sh
 Auto.bat
 ```
 
-On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Dumpers/CodeXDumper.so` into a writable executable directory before running. On Windows, `Auto.bat` automatically locates `Dumpers\CodeXDumper.exe` (or `CodeXDumper.exe` / `CodeXDumper-windows-x86_64.exe`). Both launchers walk through 5 direct steps without auto-selecting external files:
+On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `CodeXDumper.so` into a writable executable directory before running; on Linux and macOS, runnable binaries execute directly in place without unnecessary copying. On Windows, `Auto.bat` automatically locates `Dumpers\CodeXDumper.exe` (or `CodeXDumper.exe` / `CodeXDumper-windows-x86_64.exe`). Both launchers walk through 5 direct steps without auto-selecting external files:
 
 1. **Target Architecture (`[1/5]`)** — Select `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, or `[4]` `x86`.
 2. **Metadata / DWARF Reference (`[2/5]`)** — Provide a `global-metadata.dat` or DWARF `.so` path, or press `ENTER` (`-`, `none`, `skip`) to run metadata-free.
 3. **Target Library (`[3/5]`)** — Provide the target `.so` path (automatically detects hex-prefixed filenames such as `70001000_libtarget.so`).
 4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
-5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump` on Android, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
+5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump` on Android, `~/Il2CppDump` on macOS/Linux, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
 
 ### 3. Non-Interactive Shell / Batch Invocation
 
@@ -223,6 +226,17 @@ Usage:
 
 ## Building from Source
 
+### Linux & macOS (`x86_64` / `arm64`)
+
+Requires Rust (`rustup` or Homebrew `rust`) and the system C linker (`cc` / Xcode Command Line Tools on macOS):
+
+```sh
+cargo test --locked --manifest-path Cargo.toml
+cargo build --release --locked --manifest-path Cargo.toml
+cp target/release/CodeXDumper Dumpers/CodeXDumper
+sh -n Auto.sh install.sh
+```
+
 ### Windows (`x86_64-pc-windows-msvc` / `x86_64-pc-windows-gnu`)
 
 Requires the Rust toolchain (`rustup` + MSVC Build Tools or MinGW-w64):
@@ -264,7 +278,7 @@ sh -n Auto.sh
 ├── Auto.sh                  # POSIX /bin/sh terminal UI and workspace manager
 ├── install.cmd              # Windows cmd one-line installer (`curl ... && install.cmd && del install.cmd`)
 ├── install.ps1              # Windows PowerShell one-line installer (`irm ... | iex`)
-├── install.sh               # Android / Termux / Linux one-line installer (`curl ... | sh`)
+├── install.sh               # Linux / macOS / Android Termux one-line installer (`curl ... | sh`)
 ├── Cargo.toml               # Rust crate configuration (codex_dumper -> CodeXDumper)
 ├── Cargo.lock
 ├── Dumpers/

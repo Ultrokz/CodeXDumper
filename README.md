@@ -1,104 +1,131 @@
+<div align="center">
+
 # CodeXDumper
 
-> **Multi-Architecture Native ELF32/ELF64, DWARF & IL2CPP Dumper (`CodeXDumper.so` + `Auto.sh`)**  
-> Maintained by [CodeX (@CodeXOIX)](https://t.me/+LSE52Ip9_NhiMWJl) · [GitHub (@Ultrokz)](https://github.com/Ultrokz) · [YouTube](https://youtube.com/@Kokushibomodz-GG)
+**Multi-Architecture Native ELF32/ELF64, DWARF, and IL2CPP Binary Dumper**
 
-`CodeXDumper` is a native Android/Termux binary analyzer compiled in Rust (`CodeXDumper.so`) with a responsive POSIX `/bin/sh` terminal UI (`Auto.sh`). It supports **IL2CPP metadata dumping** (`global-metadata.dat`), **external DWARF cross-version matching** (reference `.so`), and **metadata-free native ELF analysis** across `arm64`, `arm32`, `x86_64`, and `x86` shared objects.
+[![Language](https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust)](Cargo.toml)
+[![Shell](https://img.shields.io/badge/Launcher-POSIX%20sh-blue?style=flat-square&logo=gnubash)](Auto.sh)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Termux-green?style=flat-square&logo=android)](Dumpers/CodeXDumper.so)
+[![Architectures](https://img.shields.io/badge/ELF%20Arch-ARM64%20%7C%20ARM32%20%7C%20x86__64%20%7C%20x86-lightgrey?style=flat-square)](#supported-architectures)
+
+[Overview](#overview) · [Architecture](#architecture) · [Supported Architectures](#supported-architectures) · [Usage](#usage) · [CLI Reference](#cli-reference) · [Output Artifacts](#output-artifacts) · [Build](#building-from-source)
+
+</div>
 
 ---
 
-## Architecture & Execution Pipeline
+## Overview
+
+**CodeXDumper** pairs an optimized native Rust analyzer ([`CodeXDumper.so`](Dumpers/CodeXDumper.so)) with a responsive POSIX `/bin/sh` terminal launcher ([`Auto.sh`](Auto.sh)) engineered for Android and Termux environments.
+
+### Core Capabilities
+
+- **Multi-Architecture ELF32/ELF64 Support** — Validates and analyzes little-endian `arm64`, `arm32`, `x86_64`, and `x86` shared objects, with optional strict architecture enforcement (`--arch`).
+- **Three Analysis Modes** — Supports IL2CPP `global-metadata.dat` dumping, external DWARF reference `.so` layout matching, and metadata-free standalone ELF inspection without fabricating missing metadata.
+- **Resilient Memory & Disk ELF Handling** — Combines embedded DWARF (`.debug_info` / `.debug_abbrev`), `.eh_frame` FDE function bounds, `.dynsym` / `.symtab` symbol tables, Itanium C++ demangling, RTTI vtables, `.init_array`, and relocations.
+- **Android `noexec` Aware Launcher** — Automatically stages the native binary into an executable workspace directory (`$HOME`, `$TMPDIR`, `/data/local/tmp`, or MT Manager paths) while isolating each run inside sequential `Dump0`, `Dump1`, ... directories.
+- **Non-Destructive Output Policy** — Refuses to overwrite existing dump artifacts in a destination folder unless `--overwrite` is explicitly specified.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    U["User / Auto.sh / CLI"] --> P["parse_cli & Arg Validation"]
-    P --> ARCH["validate_supported_elf (EI_CLASS + e_machine)"]
-    ARCH --> BASE["Base VA Resolution (--base / stdin / hex_prefix / PT_LOAD)"]
-    BASE --> META{"Metadata / Ref Mode"}
+    Input["Auto.sh / Direct CLI"] --> Parse["parse_cli"]
+    Parse --> ELF["validate_supported_elf"]
+    ELF --> Base["Base VA Resolution"]
+    Base --> Dispatch{"Metadata Input"}
 
-    META -->|"global-metadata.dat (0xFAB11BAF)"| IL["Il2CppBinary::load + Executor"]
-    IL --> OUT1["dump.cs, il2cpp.h, script.json, stringliteral.json, DummyDll/"]
+    Dispatch -->|"global-metadata.dat (0xFAB11BAF)"| IL2CPP["Il2CppBinary::load + Executor"]
+    Dispatch -->|"External DWARF Reference (.so)"| DwarfRef["run_dwarf_to_elf_dump"]
+    Dispatch -->|"Omitted / --no-meta"| Standalone["run_standalone_elf_dump"]
 
-    META -->|"External DWARF .so (ELF)"| DW["run_dwarf_to_elf_dump (DWARF + FDE + RTTI + Symbols)"]
-    DW --> OUT2["dump.cs, il2cpp.h, script.json, stringliteral.json"]
-
-    META -->|"Ignored / Empty (--no-meta / '' / - / none / skip)"| NF["run_standalone_elf_dump (Embedded DWARF / Symbols / FDE / RTTI)"]
-    NF --> OUT2
+    IL2CPP --> FullOut["dump.cs · il2cpp.h · script.json · stringliteral.json · DummyDll/"]
+    DwarfRef --> NativeOut["dump.cs · il2cpp.h · script.json · stringliteral.json"]
+    Standalone --> NativeOut
 ```
 
 ---
 
 ## Supported Architectures
 
-Architecture checking can be left on `auto` (read directly from the ELF header) or strictly enforced via `Auto.sh` Step 1 / `--arch`:
+Architecture checking defaults to `auto` (read from the target ELF header) or can be pinned explicitly in [`Auto.sh`](Auto.sh) or via `--arch`:
 
-| CLI Value | Accepted Aliases | ELF Class | `e_machine` | Typical Target |
+| Architecture | CLI Flag Value | Accepted Aliases | ELF Format | `e_machine` |
 | :--- | :--- | :--- | :--- | :--- |
-| `auto` | `""` | ELF32 / ELF64 (LE) | Any supported | Auto-detect from ELF header (default) |
-| `arm64` | `aarch64`, `arm64-v8a` | `ELF64` (`EI_CLASS=2`) | `183` (`EM_AARCH64`) | Modern Android 64-bit libraries |
-| `arm32` | `arm`, `armeabi-v7a`, `armeabi` | `ELF32` (`EI_CLASS=1`) | `40` (`EM_ARM`) | Legacy Android 32-bit libraries |
-| `x86_64` | `x64`, `amd64` | `ELF64` (`EI_CLASS=2`) | `62` (`EM_X86_64`) | 64-bit emulator / Android x86_64 targets |
-| `x86` | `i386`, `i686` | `ELF32` (`EI_CLASS=1`) | `3` (`EM_386`) | 32-bit emulator / Android x86 targets |
+| **Auto-Detect** | `auto` | `""` | Little-endian ELF32 / ELF64 | Any supported |
+| **ARM64** | `arm64` | `aarch64`, `arm64-v8a` | `ELF64` (`EI_CLASS = 2`) | `183` (`EM_AARCH64`) |
+| **ARM32** | `arm32` | `arm`, `armeabi-v7a`, `armeabi` | `ELF32` (`EI_CLASS = 1`) | `40` (`EM_ARM`) |
+| **x86_64** | `x86_64` | `x64`, `amd64` | `ELF64` (`EI_CLASS = 2`) | `62` (`EM_X86_64`) |
+| **x86** | `x86` | `i386`, `i686` | `ELF32` (`EI_CLASS = 1`) | `3` (`EM_386`) |
 
-If `--arch` does not match the target library header, `CodeXDumper.so` aborts safely with exit code `1` before parsing.
-
----
-
-## Dumping Modes
-
-1. **IL2CPP Metadata Mode (`global-metadata.dat`)**
-   - Loads `global-metadata.dat` (header magic `0xFAB11BAF`), locates `CodeRegistration` & `MetadataRegistration`, and generates `dump.cs`, `il2cpp.h`, `script.json`, `stringliteral.json`, and C# stub assemblies in `DummyDll/` (unless `--no-dummydll` is set).
-2. **External DWARF Reference Mode (`.so`)**
-   - Uses an unstripped DWARF reference `.so` (`run_dwarf_to_elf_dump`) combined with `.eh_frame` FDEs, `.dynsym`/`.symtab`, RTTI vtables, and relocations to reconstruct layouts on a stripped target `.so`.
-3. **Metadata-Free Native ELF Mode (`--no-meta` / Empty Input)**
-   - Runs `run_standalone_elf_dump` with zero fabricated metadata. Automatically extracts embedded DWARF (`.debug_info` / `.debug_abbrev`) when present, and falls back gracefully to symbol tables, `.eh_frame` FDE function bounds, Itanium C++ demangling, RTTI vtables, `.init_array`, and relocations.
+> [!NOTE]
+> When an explicit architecture is selected, `CodeXDumper.so` verifies both `EI_CLASS` and `e_machine` prior to loading and exits with status `1` on mismatch.
 
 ---
 
-## Quick Start with `Auto.sh`
+## Analysis Modes Comparison
 
-Android shared storage (`/storage/emulated/0`) is mounted `noexec`, so `Auto.sh` automatically copies `Dumpers/CodeXDumper.so` into a writable executable path (`$HOME`, `$TMPDIR`, `/data/local/tmp`, or MT Manager directories), assigns `chmod 755`, and writes outputs + `dump_log.txt` into sequential `Dump0`, `Dump1`, ... folders.
+| Feature | IL2CPP Metadata Mode | External DWARF Mode | Metadata-Free ELF Mode |
+| :--- | :---: | :---: | :---: |
+| **Trigger** | `global-metadata.dat` | DWARF reference `.so` | `--no-meta`, `""`, `-`, `none`, `skip` |
+| **`dump.cs` / `il2cpp.h`** | Yes | Yes | Yes |
+| **`script.json` / `stringliteral.json`** | Yes | Yes | Yes |
+| **`DummyDll/` (.NET PE stubs)** | Yes (unless `--no-dummydll`) | No | No |
+| **Embedded DWARF / FDE / RTTI / Symbols** | Optional binary context | Full cross-matching | Yes |
 
-### Interactive Terminal UI
+---
+
+## Usage
+
+### 1. Interactive Launcher (`Auto.sh`)
 
 ```sh
 sh Auto.sh
 ```
 
-`Auto.sh` guides you through 5 direct steps (no auto-scanning of external files):
+`Auto.sh` stages `Dumpers/CodeXDumper.so` into a writable executable directory and walks through 5 direct configuration steps without auto-selecting external files:
 
-| Step | Prompt | Behavior |
-| :--- | :--- | :--- |
-| `[1/5]` | **Target Architecture** | Choose `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, or `[4]` `x86` |
-| `[2/5]` | **Metadata / DWARF (Optional)** | Enter path to `global-metadata.dat` or DWARF `.so`, or press `ENTER` / `-` / `none` / `skip` to ignore |
-| `[3/5]` | **Target Library (`.so`)** | Path to target ELF32/ELF64 shared library (auto-extracts hex prefix if named like `70001000_libfoo.so`) |
-| `[4/5]` | **Base Address** | Hex virtual address (e.g. `0x70001000`), or `ENTER` for auto-detect / filename prefix |
-| `[5/5]` | **Output Folder** | Automatically creates next available `Dump0`, `Dump1`, ... inside `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump`) |
+1. **Target Architecture (`[1/5]`)** — Select `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, or `[4]` `x86`.
+2. **Metadata / DWARF Reference (`[2/5]`)** — Provide a `global-metadata.dat` or DWARF `.so` path, or press `ENTER` (`-`, `none`, `skip`) to run metadata-free.
+3. **Target Library (`[3/5]`)** — Provide the target `.so` path (automatically detects hex-prefixed filenames such as `70001000_libtarget.so`).
+4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
+5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump`) and saves console logs to `dump_log.txt`.
 
-### Non-Interactive Positional CLI
+### 2. Non-Interactive Shell Invocation (`Auto.sh`)
 
 ```sh
 # Syntax:
 # sh Auto.sh "<metadata_or_empty>" "<target.so>" "<dump_root>" "<base_hex_or_empty>" "<arch>"
 
-# Metadata-free x86_64 dump with auto base VA:
-sh Auto.sh "" /path/to/libx86_64.so /storage/emulated/0/Il2CppDump "" x86_64
+# Metadata-free x86_64 dump with auto base VA
+sh Auto.sh "" /path/to/libtarget_x86_64.so /storage/emulated/0/Il2CppDump "" x86_64
 
-# IL2CPP dump with explicit base VA on arm64:
-sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so /storage/emulated/0/Il2CppDump 0x7743a4d000 arm64
+# IL2CPP arm64 dump with explicit metadata and base address
+sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so /storage/emulated/0/Il2CppDump 0x70001000 arm64
+
+# Custom default dump root via environment variable
+DUMP_ROOT=/sdcard/CustomDumps sh Auto.sh
 ```
 
-You can also override the default root via environment variable:
+### 3. Direct Native Invocation (`CodeXDumper.so`)
 
 ```sh
-DUMP_ROOT=/sdcard/MyDumps sh Auto.sh
+# Metadata-free native ELF dump
+./CodeXDumper.so --no-meta /path/to/target.so --arch x86_64 --out ./dump_out
+
+# IL2CPP metadata + binary dump with custom base VA
+./CodeXDumper.so /path/to/global-metadata.dat /path/to/libil2cpp.so --base 0x70001000 --arch arm64 --out ./dump_out
+
+# External DWARF reference cross-version dump
+./CodeXDumper.so /path/to/unstripped_ref.so /path/to/stripped_target.so --out ./dump_out
 ```
 
 ---
 
-## Direct Native CLI (`CodeXDumper.so`)
-
-### Usage
+## CLI Reference
 
 ```text
 Usage:
@@ -108,71 +135,86 @@ Usage:
 
 ### Options
 
-| Flag | Description |
-| :--- | :--- |
-| `--meta <FILE>` | Explicit `global-metadata.dat` or DWARF `.so` path (`""`, `-`, `none`, `skip` switches to metadata-free mode) |
-| `--arch <ARCH>` | Enforce target architecture: `auto`, `arm64`, `arm32`, `x86_64`, `x86` (default: `auto`) |
-| `--base <0xADDRESS>` | Base virtual address in hex, or `""` / `auto` to auto-detect |
-| `--out <DIRECTORY>` | Output directory for generated artifacts (default: `.`) |
-| `--no-meta` | Explicitly ignore metadata / DWARF reference |
-| `--no-dummydll` | Skip `DummyDll/` assembly generation in IL2CPP metadata mode |
-| `--overwrite` | Permit overwriting existing output artifacts inside the target directory |
-| `-h`, `--help` | Show CLI usage and exit `0` |
+| Option | Argument | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--meta` | `<FILE>` | `None` | Metadata (`global-metadata.dat`) or DWARF `.so` reference; empty/`-`/`none`/`skip` disables metadata |
+| `--arch` | `<ARCH>` | `auto` | Architecture constraint: `auto`, `arm64`, `arm32`, `x86_64`, `x86` |
+| `--base` | `<0xADDRESS>` | `auto` | Base virtual address in hex (supports `0x` prefix), or `""` / `auto` to auto-detect |
+| `--out` | `<DIRECTORY>` | `.` | Target output directory (created automatically if missing) |
+| `--no-meta` | — | `false` | Explicitly run metadata-free standalone ELF analysis |
+| `--no-dummydll` | — | `false` | Skip `DummyDll/` generation in IL2CPP metadata mode |
+| `--overwrite` | — | `false` | Allow overwriting pre-existing output artifacts in `--out` |
+| `-h`, `--help` | — | — | Print usage summary and exit `0` |
 
-### Base Address Resolution Order
+### Base Address Precedence
 
-1. Explicit `--base <0xADDRESS>` flag
-2. Piped stdin hex line (non-TTY batch workflows)
-3. Filename hex prefix (`>= 6` hex characters before `_`, e.g. `7743a4d000_libfoo.so`)
-4. ELF `PT_LOAD` auto-detection (`0x0` for on-disk `.so` or memory dump base heuristics)
-
-### Direct Examples
-
-```sh
-# 1. Metadata-free native ELF dump (arm64 / x86_64 / arm32 / x86)
-./CodeXDumper.so --no-meta /path/to/target.so --arch x86_64 --out ./out_dump
-
-# 2. IL2CPP dump with global-metadata.dat and custom base VA
-./CodeXDumper.so /path/to/global-metadata.dat /path/to/libil2cpp.so --base 0x7743a4d000 --arch arm64 --out ./out_il2cpp
-
-# 3. External DWARF reference matching (stripped target + DWARF reference .so)
-./CodeXDumper.so /path/to/unstripped_ref.so /path/to/stripped_target.so --out ./out_dwarf
-```
+1. Explicit `--base <0xADDRESS>` command-line flag
+2. Piped non-TTY stdin hex line
+3. Filename hex prefix (`>= 6` hex digits followed by `_`, e.g., `70001000_libtarget.so`)
+4. Automatic ELF `PT_LOAD` / memory-dump base resolution
 
 ### Exit Codes
 
-| Code | Meaning |
-| :--- | :--- |
-| `0` | Success (dump completed or `--help` displayed) |
-| `1` | Runtime error (missing/unreadable file, ELF/metadata format error, `--arch` mismatch, or overwrite policy collision) |
-| `2` | CLI argument syntax error (missing target library, malformed `--base` hex, unknown `--arch`, or invalid option) |
+| Exit Code | Category | Meaning |
+| :---: | :--- | :--- |
+| `0` | Success | Analysis completed or `--help` displayed |
+| `1` | Runtime Error | Inaccessible file, invalid ELF/metadata magic, `--arch` mismatch, or overwrite policy violation |
+| `2` | CLI Error | Missing required library path, invalid hex `--base`, unknown `--arch`, or malformed flag syntax |
 
 ---
 
-## Output Artifacts & Safety Policy
+## Output Artifacts
 
-- **Generated files**: `dump.cs`, `il2cpp.h`, `script.json`, `stringliteral.json`, plus `DummyDll/` (IL2CPP mode unless `--no-dummydll`) and `dump_log.txt` (created by `Auto.sh`).
-- **Non-destructive default**: `CodeXDumper.so` validates the destination directory via `validate_output_dir_policy` and refuses to overwrite pre-existing output artifacts unless `--overwrite` is explicitly passed.
+| File / Directory | Mode(s) | Description |
+| :--- | :--- | :--- |
+| `dump.cs` | All | Reconstructed classes, methods, fields, enums, and offsets in C#-style pseudocode |
+| `il2cpp.h` | All | C/C++ type and struct header definitions for IDA / Ghidra |
+| `script.json` | All | Symbol addresses, method signatures, and metadata RVA map |
+| `stringliteral.json` | All | Extracted string literal offsets (empty array when metadata is omitted) |
+| `DummyDll/` | IL2CPP | Generated managed `.dll` metadata stubs (skipped when `--no-dummydll` is passed) |
+| `dump_log.txt` | `Auto.sh` | Timestamped terminal execution log saved inside each `DumpN` directory |
 
 ---
 
-## Repository Layout
+## Building from Source
+
+Compile outside `/storage/emulated/0` by pointing `CARGO_TARGET_DIR` to Termux internal storage (`$HOME`) so Cargo links and executes binaries natively:
+
+```sh
+export CARGO_TARGET_DIR="$HOME/.cache/codm_target"
+
+# 1. Run unit tests
+cargo test --manifest-path Cargo.toml
+
+# 2. Build optimized stripped release binary (opt-level=3, LTO=thin, panic=abort)
+cargo build --release --manifest-path Cargo.toml
+
+# 3. Install updated binary for Auto.sh
+cp "$CARGO_TARGET_DIR/release/CodeXDumper" Dumpers/CodeXDumper.so
+
+# 4. Validate shell launcher syntax
+sh -n Auto.sh
+```
+
+---
+
+## Project Structure
 
 ```text
 .
-├── Auto.sh                 # Responsive POSIX /bin/sh interactive & CLI launcher
-├── Cargo.toml              # Rust package manifest (codex_dumper -> CodeXDumper)
+├── Auto.sh                  # POSIX /bin/sh terminal UI and workspace manager
+├── Cargo.toml               # Rust crate configuration (codex_dumper -> CodeXDumper)
 ├── Cargo.lock
 ├── Dumpers/
-│   ├── CodeXDumper.so      # Prebuilt release binary (Android aarch64)
+│   ├── CodeXDumper.so       # Prebuilt Android aarch64 release binary
 │   └── extansion.p0k0
 └── src/
-    ├── main.rs             # CLI parser, ELF/arch validation, mode dispatcher & unit tests
-    ├── codex_metadata.rs   # Memory-mapped IL2CPP metadata & binary loader
-    ├── dwarf_dumper.rs     # Multi-arch ELF32/ELF64, DWARF, FDE, RTTI & standalone dumper
-    ├── decompiler.rs       # dump.cs, il2cpp.h, script.json, stringliteral.json generators
-    ├── dummy_dll.rs        # .NET PE metadata / DummyDll emitter
-    ├── main.cpp            # Legacy C++ reference sources & headers (*.hpp, Makefile)
+    ├── main.rs              # CLI parser, ELF/arch validation, dispatcher, unit tests
+    ├── codex_metadata.rs    # IL2CPP metadata & ELF binary loader
+    ├── dwarf_dumper.rs      # Multi-arch ELF32/ELF64, DWARF, FDE, RTTI & standalone engine
+    ├── decompiler.rs        # dump.cs, il2cpp.h, script.json, stringliteral.json emitters
+    ├── dummy_dll.rs         # Managed PE / DummyDll generator
+    ├── main.cpp             # C++ reference sources & headers
     ├── codex_metadata.hpp
     ├── dwarf_dumper.hpp
     ├── decompiler.hpp
@@ -182,28 +224,8 @@ Usage:
 
 ---
 
-## Building from Source (Termux / Android ARM64)
+## Maintainer & Community
 
-Build outside shared storage (`/storage/emulated/0`) by setting `CARGO_TARGET_DIR` inside Termux `$HOME` (`execve` + hardlink friendly):
-
-```sh
-export CARGO_TARGET_DIR="$HOME/.cache/codm_target"
-
-# Run unit tests
-cargo test --manifest-path Cargo.toml
-
-# Build optimized stripped release binary (opt-level=3, LTO thin, strip symbols, panic=abort)
-cargo build --release --manifest-path Cargo.toml
-
-# Update bundled launcher binary
-cp "$CARGO_TARGET_DIR/release/CodeXDumper" Dumpers/CodeXDumper.so
-```
-
-<details>
-<summary>Verify shell script syntax after editing Auto.sh</summary>
-
-```sh
-sh -n Auto.sh
-```
-
-</details>
+- **GitHub:** [Ultrokz](https://github.com/Ultrokz)
+- **Telegram:** [KokushiboModz Official](https://t.me/+LSE52Ip9_NhiMWJl) · [@CodeXOIX](https://t.me/CodeXOIX)
+- **YouTube:** [@Kokushibomodz-GG](https://youtube.com/@Kokushibomodz-GG)

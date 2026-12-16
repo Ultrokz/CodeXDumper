@@ -1,6 +1,6 @@
 <div align="center">
 
-# CodeXDumper
+# CodexLibDumper Explorer
 
 **Multi-Architecture Native ELF32/ELF64, DWARF, and IL2CPP Binary Dumper**
 

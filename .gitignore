@@ -1,0 +1,15 @@
+# Rust build artifacts
+target/
+**/*.rs.bk
+
+# Backups and local dump outputs
+*.orig
+*.bak
+*.tmp
+Dump[0-9]*/
+dump_log.txt
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+*.swp

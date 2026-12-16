@@ -1,17 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufWriter, Write};
-use std::os::raw::{c_char, c_double, c_int};
 use std::path::Path;
 
 use crate::codex_metadata::{
     CodeXTypeDefinition, Il2CppArrayType64, Il2CppBinary, Il2CppGenericClass64,
     Il2CppGenericInst64, Il2CppType64, Il2CppTypeEnum, Metadata,
 };
-
-extern "C" {
-    fn snprintf(s: *mut c_char, n: usize, format: *const c_char, ...) -> c_int;
-}
 
 // -----------------------------------------------------------------------------
 // Fast Buffered File Writer
@@ -259,37 +254,45 @@ pub fn sanitize_c_ident(sv: &str) -> String {
 }
 
 fn format_c_float(f: f32) -> String {
-    let mut buf = [0u8; 64];
-    let n = unsafe {
-        snprintf(
-            buf.as_mut_ptr() as *mut c_char,
-            buf.len(),
-            b"%.9gf\0".as_ptr() as *const c_char,
-            f as c_double,
-        )
-    };
-    if n <= 0 {
-        return "0f".to_string();
+    if f.is_nan() {
+        return "nanf".to_string();
     }
-    let len = (n as usize).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
+    if f.is_infinite() {
+        return if f.is_sign_negative() {
+            "-inff".to_string()
+        } else {
+            "inff".to_string()
+        };
+    }
+    if f == 0.0 {
+        return if f.is_sign_negative() {
+            "-0f".to_string()
+        } else {
+            "0f".to_string()
+        };
+    }
+    format!("{f}f")
 }
 
 fn format_c_double(d: f64) -> String {
-    let mut buf = [0u8; 64];
-    let n = unsafe {
-        snprintf(
-            buf.as_mut_ptr() as *mut c_char,
-            buf.len(),
-            b"%.17g\0".as_ptr() as *const c_char,
-            d as c_double,
-        )
-    };
-    if n <= 0 {
-        return "0".to_string();
+    if d.is_nan() {
+        return "nan".to_string();
     }
-    let len = (n as usize).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
+    if d.is_infinite() {
+        return if d.is_sign_negative() {
+            "-inf".to_string()
+        } else {
+            "inf".to_string()
+        };
+    }
+    if d == 0.0 {
+        return if d.is_sign_negative() {
+            "-0".to_string()
+        } else {
+            "0".to_string()
+        };
+    }
+    format!("{d}")
 }
 
 // -----------------------------------------------------------------------------

@@ -1,23 +1,60 @@
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::fs::File;
+#[cfg(unix)]
 use std::os::unix::io::AsRawFd;
+#[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 use std::ptr;
 
+#[cfg(unix)]
 const PROT_READ: i32 = 1;
+#[cfg(unix)]
 const MAP_PRIVATE: i32 = 2;
 
+#[cfg(unix)]
 extern "C" {
     fn mmap(addr: *mut c_void, len: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut c_void;
     fn munmap(addr: *mut c_void, len: usize) -> i32;
 }
 
-/// Zero-copy read-only memory-mapped file wrapper.
+#[cfg(windows)]
+const PAGE_READONLY: u32 = 0x02;
+#[cfg(windows)]
+const FILE_MAP_READ: u32 = 0x0004;
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateFileMappingW(
+        file: *mut c_void,
+        attributes: *mut c_void,
+        protect: u32,
+        maximum_size_high: u32,
+        maximum_size_low: u32,
+        name: *const u16,
+    ) -> *mut c_void;
+    fn MapViewOfFile(
+        mapping: *mut c_void,
+        desired_access: u32,
+        file_offset_high: u32,
+        file_offset_low: u32,
+        number_of_bytes_to_map: usize,
+    ) -> *mut c_void;
+    fn UnmapViewOfFile(base_address: *const c_void) -> i32;
+    fn CloseHandle(object: *mut c_void) -> i32;
+}
+
+/// Zero-copy read-only memory-mapped file wrapper (POSIX `mmap` / Win32 `MapViewOfFile`).
 pub struct MappedFile {
     ptr: *const u8,
     len: usize,
     _file: Option<File>,
+    #[cfg(windows)]
+    mapping: *mut c_void,
+    #[cfg(not(any(unix, windows)))]
+    _owned: Vec<u8>,
 }
 
 impl MappedFile {
@@ -26,6 +63,10 @@ impl MappedFile {
             ptr: ptr::null(),
             len: 0,
             _file: None,
+            #[cfg(windows)]
+            mapping: ptr::null_mut(),
+            #[cfg(not(any(unix, windows)))]
+            _owned: Vec::new(),
         }
     }
 
@@ -38,15 +79,65 @@ impl MappedFile {
             return Err(format!("Invalid file size: {}", p.display()));
         }
         let size = size_u64 as usize;
-        let mapped = unsafe { mmap(ptr::null_mut(), size, PROT_READ, MAP_PRIVATE, file.as_raw_fd(), 0) };
-        if mapped == (!0usize as *mut c_void) {
-            return Err(format!("mmap failed for: {}", p.display()));
+
+        #[cfg(unix)]
+        {
+            let mapped =
+                unsafe { mmap(ptr::null_mut(), size, PROT_READ, MAP_PRIVATE, file.as_raw_fd(), 0) };
+            if mapped == (!0usize as *mut c_void) {
+                return Err(format!("mmap failed for: {}", p.display()));
+            }
+            return Ok(Self {
+                ptr: mapped as *const u8,
+                len: size,
+                _file: Some(file),
+            });
         }
-        Ok(Self {
-            ptr: mapped as *const u8,
-            len: size,
-            _file: Some(file),
-        })
+
+        #[cfg(windows)]
+        {
+            let mapping = unsafe {
+                CreateFileMappingW(
+                    file.as_raw_handle() as *mut c_void,
+                    ptr::null_mut(),
+                    PAGE_READONLY,
+                    0,
+                    0,
+                    ptr::null(),
+                )
+            };
+            if mapping.is_null() {
+                return Err(format!("CreateFileMappingW failed for: {}", p.display()));
+            }
+            let view = unsafe { MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, size) };
+            if view.is_null() {
+                unsafe {
+                    CloseHandle(mapping);
+                }
+                return Err(format!("MapViewOfFile failed for: {}", p.display()));
+            }
+            return Ok(Self {
+                ptr: view as *const u8,
+                len: size,
+                _file: Some(file),
+                mapping,
+            });
+        }
+
+        #[cfg(not(any(unix, windows)))]
+        {
+            let _ = file;
+            let bytes = std::fs::read(p)
+                .map_err(|e| format!("Failed to read file '{}': {e}", p.display()))?;
+            let ptr = bytes.as_ptr();
+            let len = bytes.len();
+            Ok(Self {
+                ptr,
+                len,
+                _file: None,
+                _owned: bytes,
+            })
+        }
     }
 
     #[inline]
@@ -122,13 +213,28 @@ impl MappedFile {
 
 impl Drop for MappedFile {
     fn drop(&mut self) {
+        #[cfg(unix)]
         if !self.ptr.is_null() && self.len > 0 {
             unsafe {
                 munmap(self.ptr as *mut c_void, self.len);
             }
-            self.ptr = ptr::null();
-            self.len = 0;
         }
+        #[cfg(windows)]
+        {
+            if !self.ptr.is_null() {
+                unsafe {
+                    UnmapViewOfFile(self.ptr as *const c_void);
+                }
+            }
+            if !self.mapping.is_null() {
+                unsafe {
+                    CloseHandle(self.mapping);
+                }
+                self.mapping = ptr::null_mut();
+            }
+        }
+        self.ptr = ptr::null();
+        self.len = 0;
     }
 }
 

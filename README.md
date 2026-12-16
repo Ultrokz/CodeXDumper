@@ -5,8 +5,8 @@
 **Multi-Architecture Native ELF32/ELF64, DWARF, and IL2CPP Binary Dumper**
 
 [![Language](https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust)](Cargo.toml)
-[![Shell](https://img.shields.io/badge/Launcher-POSIX%20sh-blue?style=flat-square&logo=gnubash)](Auto.sh)
-[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Termux-green?style=flat-square&logo=android)](Dumpers/CodeXDumper.so)
+[![Launchers](https://img.shields.io/badge/Launchers-POSIX%20sh%20%7C%20Windows%20cmd-blue?style=flat-square)](#usage)
+[![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Android%20%7C%20Linux-green?style=flat-square)](#building-from-source)
 [![Architectures](https://img.shields.io/badge/ELF%20Arch-ARM64%20%7C%20ARM32%20%7C%20x86__64%20%7C%20x86-lightgrey?style=flat-square)](#supported-architectures)
 
 [Overview](#overview) · [Architecture](#architecture) · [Supported Architectures](#supported-architectures) · [Usage](#usage) · [CLI Reference](#cli-reference) · [Output Artifacts](#output-artifacts) · [Build](#building-from-source)
@@ -17,11 +17,12 @@
 
 ## Overview
 
-**CodeXDumper** pairs an optimized native Rust analyzer ([`CodeXDumper.so`](Dumpers/CodeXDumper.so)) with a responsive POSIX `/bin/sh` terminal launcher ([`Auto.sh`](Auto.sh)) engineered for Android and Termux environments.
+**CodeXDumper** pairs a cross-platform native Rust analyzer ([`CodeXDumper.so`](Dumpers/CodeXDumper.so) / `CodeXDumper.exe`) with interactive launchers for **Windows** ([`Auto.bat`](Auto.bat)) and **Android / Termux / Linux** ([`Auto.sh`](Auto.sh)).
 
 ### Core Capabilities
 
-- **Multi-Architecture ELF32/ELF64 Support** — Validates and analyzes little-endian `arm64`, `arm32`, `x86_64`, and `x86` shared objects, with optional strict architecture enforcement (`--arch`).
+- **Cross-Platform Native Engine** — Zero external crate dependencies; uses Win32 file mapping (`CreateFileMappingW` / `MapViewOfFile`) on Windows and POSIX `mmap` on Unix/Android, plus standard-library terminal detection (`std::io::IsTerminal`).
+- **Multi-Architecture ELF32/ELF64 Support** — Validates and analyzes little-endian `arm64`, `arm32`, `x86_64`, and `x86` shared objects from any host OS, with optional strict architecture enforcement (`--arch`).
 - **Three Analysis Modes** — Supports IL2CPP `global-metadata.dat` dumping, external DWARF reference `.so` layout matching, and metadata-free standalone ELF inspection without fabricating missing metadata.
 - **Resilient Memory & Disk ELF Handling** — Combines embedded DWARF (`.debug_info` / `.debug_abbrev`), `.eh_frame` FDE function bounds, `.dynsym` / `.symtab` symbol tables, Itanium C++ demangling, RTTI vtables, `.init_array`, and relocations.
 - **Android `noexec` Aware Launcher** — Automatically stages the native binary into an executable workspace directory (`$HOME`, `$TMPDIR`, `/data/local/tmp`, or MT Manager paths) while isolating each run inside sequential `Dump0`, `Dump1`, ... directories.
@@ -80,47 +81,59 @@ Architecture checking defaults to `auto` (read from the target ELF header) or ca
 
 ## Usage
 
-### 1. Interactive Launcher (`Auto.sh`)
+### 1. Interactive Launchers (`Auto.sh` / `Auto.bat`)
 
 ```sh
+# Android / Termux / Linux
 sh Auto.sh
 ```
 
-`Auto.sh` stages `Dumpers/CodeXDumper.so` into a writable executable directory and walks through 5 direct configuration steps without auto-selecting external files:
+```bat
+:: Windows (Command Prompt / Windows Terminal)
+Auto.bat
+```
+
+On Android, `/storage/emulated/0` is mounted `noexec`, so `Auto.sh` stages `Dumpers/CodeXDumper.so` into a writable executable directory before running. On Windows, `Auto.bat` automatically locates `Dumpers\CodeXDumper.exe` (or `CodeXDumper.exe` / `CodeXDumper-windows-x86_64.exe`). Both launchers walk through 5 direct steps without auto-selecting external files:
 
 1. **Target Architecture (`[1/5]`)** — Select `[0]` Auto-Detect, `[1]` `arm64`, `[2]` `arm32`, `[3]` `x86_64`, or `[4]` `x86`.
 2. **Metadata / DWARF Reference (`[2/5]`)** — Provide a `global-metadata.dat` or DWARF `.so` path, or press `ENTER` (`-`, `none`, `skip`) to run metadata-free.
 3. **Target Library (`[3/5]`)** — Provide the target `.so` path (automatically detects hex-prefixed filenames such as `70001000_libtarget.so`).
 4. **Base Virtual Address (`[4/5]`)** — Enter a hexadecimal address (e.g., `0x70001000`) or press `ENTER` for auto-detection.
-5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump`) and saves console logs to `dump_log.txt`.
+5. **Output Workspace (`[5/5]`)** — Allocates the next unused `DumpN` directory (`Dump0`, `Dump1`, ...) under `DUMP_ROOT` (`/storage/emulated/0/Il2CppDump` on Android, `%SCRIPT_DIR%Il2CppDump` on Windows) and saves console logs to `dump_log.txt`.
 
-### 2. Non-Interactive Shell Invocation (`Auto.sh`)
+### 2. Non-Interactive Shell / Batch Invocation
 
 ```sh
 # Syntax:
 # sh Auto.sh "<metadata_or_empty>" "<target.so>" "<dump_root>" "<base_hex_or_empty>" "<arch>"
 
-# Metadata-free x86_64 dump with auto base VA
+# Metadata-free x86_64 dump with auto base VA (Unix / Termux)
 sh Auto.sh "" /path/to/libtarget_x86_64.so /storage/emulated/0/Il2CppDump "" x86_64
 
-# IL2CPP arm64 dump with explicit metadata and base address
+# IL2CPP arm64 dump with explicit metadata and base address (Unix / Termux)
 sh Auto.sh /path/to/global-metadata.dat /path/to/libil2cpp.so /storage/emulated/0/Il2CppDump 0x70001000 arm64
-
-# Custom default dump root via environment variable
-DUMP_ROOT=/sdcard/CustomDumps sh Auto.sh
 ```
 
-### 3. Direct Native Invocation (`CodeXDumper.so`)
+```bat
+:: Windows positional arguments mirror Auto.sh identically:
+Auto.bat "" C:\dumps\libtarget_x86_64.so C:\dumps\out "" x86_64
+Auto.bat C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so C:\dumps\out 0x70001000 arm64
+```
+
+### 3. Direct Native Invocation (`CodeXDumper.so` / `CodeXDumper.exe`)
 
 ```sh
-# Metadata-free native ELF dump
+# Unix / Termux
 ./CodeXDumper.so --no-meta /path/to/target.so --arch x86_64 --out ./dump_out
-
-# IL2CPP metadata + binary dump with custom base VA
 ./CodeXDumper.so /path/to/global-metadata.dat /path/to/libil2cpp.so --base 0x70001000 --arch arm64 --out ./dump_out
-
-# External DWARF reference cross-version dump
 ./CodeXDumper.so /path/to/unstripped_ref.so /path/to/stripped_target.so --out ./dump_out
+```
+
+```bat
+:: Windows
+CodeXDumper.exe --no-meta C:\dumps\target.so --arch x86_64 --out C:\dumps\dump_out
+CodeXDumper.exe C:\dumps\global-metadata.dat C:\dumps\libil2cpp.so --base 0x70001000 --arch arm64 --out C:\dumps\dump_out
+CodeXDumper.exe C:\dumps\unstripped_ref.so C:\dumps\stripped_target.so --out C:\dumps\dump_out
 ```
 
 ---
@@ -178,6 +191,20 @@ Usage:
 
 ## Building from Source
 
+### Windows (`x86_64-pc-windows-msvc` / `x86_64-pc-windows-gnu`)
+
+Requires the Rust toolchain (`rustup` + MSVC Build Tools or MinGW-w64):
+
+```bat
+cargo test --locked --manifest-path Cargo.toml
+cargo build --release --locked --manifest-path Cargo.toml
+copy /Y target\release\CodeXDumper.exe Dumpers\CodeXDumper.exe
+```
+
+GitHub Actions (`.github/workflows/build.yml`) also builds and verifies both Windows (`CodeXDumper-windows-x86_64.exe`) and Linux (`CodeXDumper-linux-x86_64`) release artifacts automatically on push.
+
+### Termux / Android ARM64
+
 Compile outside `/storage/emulated/0` by pointing `CARGO_TARGET_DIR` to Termux internal storage (`$HOME`) so Cargo links and executes binaries natively:
 
 ```sh
@@ -202,6 +229,10 @@ sh -n Auto.sh
 
 ```text
 .
+├── .github/workflows/
+│   └── build.yml            # CI build & verification for Windows and Linux
+├── .gitattributes           # Line-ending rules (CRLF for .bat, LF for .sh/.rs)
+├── Auto.bat                 # Windows cmd launcher & sequential DumpN workspace manager
 ├── Auto.sh                  # POSIX /bin/sh terminal UI and workspace manager
 ├── Cargo.toml               # Rust crate configuration (codex_dumper -> CodeXDumper)
 ├── Cargo.lock
@@ -210,7 +241,7 @@ sh -n Auto.sh
 │   └── extansion.p0k0
 └── src/
     ├── main.rs              # CLI parser, ELF/arch validation, dispatcher, unit tests
-    ├── codex_metadata.rs    # IL2CPP metadata & ELF binary loader
+    ├── codex_metadata.rs    # Cross-platform mmap/MapViewOfFile & IL2CPP loader
     ├── dwarf_dumper.rs      # Multi-arch ELF32/ELF64, DWARF, FDE, RTTI & standalone engine
     ├── decompiler.rs        # dump.cs, il2cpp.h, script.json, stringliteral.json emitters
     ├── dummy_dll.rs         # Managed PE / DummyDll generator

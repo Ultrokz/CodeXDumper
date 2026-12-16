@@ -5,8 +5,7 @@ mod dwarf_dumper;
 
 use std::env;
 use std::fs::File;
-use std::io::{self, BufRead, Read};
-use std::os::raw::c_int;
+use std::io::{self, BufRead, IsTerminal, Read};
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -18,10 +17,6 @@ use crate::dwarf_dumper::{
     check_output_dir_policy, elf_arch_name, run_dwarf_to_elf_dump, run_standalone_elf_dump,
     validate_output_dir_policy,
 };
-
-extern "C" {
-    fn isatty(fd: c_int) -> c_int;
-}
 
 #[derive(Debug, PartialEq, Eq)]
 enum CliAction {
@@ -443,7 +438,7 @@ fn run() -> Result<(), AppError> {
     let mut base_addr = cfg.base_addr;
     let mut has_explicit_base = cfg.has_explicit_base;
     if !has_explicit_base {
-        if unsafe { isatty(0) } == 0 {
+        if !io::stdin().is_terminal() {
             let stdin = io::stdin();
             let mut line = String::new();
             if stdin.lock().read_line(&mut line).unwrap_or(0) > 0 {
@@ -730,5 +725,26 @@ mod tests {
         assert_eq!(s, "\"a\\\"b\\\\c\\n\\u0001\"");
         assert_eq!(sanitize_c_ident("123foo.bar"), "_123foo_bar");
         assert_eq!(sanitize_c_ident("class"), "class_");
+    }
+
+    #[test]
+    fn test_mapped_file_and_win_compat() {
+        use crate::codex_metadata::MappedFile;
+
+        let path = env::temp_dir().join("codexdumper_unit_mmap_test.bin");
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, b"\x7fELFcodex123").unwrap();
+        let mf = MappedFile::open(&path).expect("MappedFile::open should succeed");
+        assert_eq!(mf.size(), 12);
+        assert_eq!(&mf.as_slice()[0..4], b"\x7fELF");
+        assert_eq!(mf.read_u32(0), 0x464c457f);
+        drop(mf);
+        let _ = std::fs::remove_file(&path);
+
+        #[cfg(windows)]
+        assert_eq!(
+            extract_base_from_filename(r"C:\dumps\70001000_libsample.so"),
+            0x70001000
+        );
     }
 }

@@ -255,12 +255,19 @@ error() {
     printf '%b\n' "  ${RED}[ERROR]${RESET} $*" >&2
 }
 
+exit_dumper() {
+    clear_screen
+    if [ ! -t 1 ]; then
+        warning "Exiting CodeX Dumper."
+    fi
+    exit 0
+}
+
 check_exit_cmd() {
     _chk="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
     case "$_chk" in
         q|quit|exit)
-            warning "Exiting CodeX Dumper."
-            exit 0
+            exit_dumper
             ;;
     esac
 }
@@ -290,7 +297,22 @@ arch_label() {
 
 clear_screen() {
     if [ -t 1 ] && [ "${CODEX_NO_CLEAR:-0}" != "1" ]; then
-        printf '\033[H\033[2J'
+        clear 2>/dev/null || printf '\033[H\033[2J'
+    fi
+}
+
+render_ascii_banner() {
+    if [ "$BOX_W" -ge 54 ]; then
+        _indent=$(( (BOX_W - 43) / 2 ))
+        _pad="$(repeat_char ' ' "$_indent")"
+        printf '\n'
+        printf '%b\n' "${G1}${_pad} ██████╗ ██████╗ ██████╗ ███████╗██╗  ██╗${RESET}"
+        printf '%b\n' "${G2}${_pad}██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝${RESET}"
+        printf '%b\n' "${G3}${_pad}██║     ██║   ██║██║  ██║█████╗   ╚███╔╝ ${RESET}"
+        printf '%b\n' "${G4}${_pad}██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ ${RESET}"
+        printf '%b\n' "${G5}${_pad}╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗${RESET}"
+        printf '%b\n' "${G6}${_pad} ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝${RESET}"
+        printf '\n'
     fi
 }
 
@@ -298,19 +320,8 @@ header() {
     _mode="${1:-full}"
     if [ "$_mode" = "full" ]; then
         clear_screen
-        if [ "$BOX_W" -ge 54 ]; then
-            _indent=$(( (BOX_W - 43) / 2 ))
-            _pad="$(repeat_char ' ' "$_indent")"
-            printf '\n'
-            printf '%b\n' "${G1}${_pad} ██████╗ ██████╗ ██████╗ ███████╗██╗  ██╗${RESET}"
-            printf '%b\n' "${G2}${_pad}██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝${RESET}"
-            printf '%b\n' "${G3}${_pad}██║     ██║   ██║██║  ██║█████╗   ╚███╔╝ ${RESET}"
-            printf '%b\n' "${G4}${_pad}██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ ${RESET}"
-            printf '%b\n' "${G5}${_pad}╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗${RESET}"
-            printf '%b\n' "${G6}${_pad} ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝${RESET}"
-            printf '\n'
-        fi
     fi
+    render_ascii_banner
 
     box_top
     _left_txt="● CodeX DUMPER ${APP_VERSION} · @CodeXOIX"
@@ -542,8 +553,7 @@ else
         _arch_chk="$(printf '%s' "$REPLY" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
         case "$_arch_chk" in
             5|q|quit|exit)
-                warning "Exiting CodeX Dumper."
-                exit 0
+                exit_dumper
                 ;;
         esac
         if TARGET_ARCH="$(normalize_arch "$REPLY")"; then

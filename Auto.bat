@@ -324,7 +324,7 @@ rem ==========================================
 :print_header
 echo.
 echo   ================================================================
-echo   CodeX DUMPER %APP_VERSION% (Windows) - @CodeXOIX
+echo   CodexLibDumper %APP_VERSION% (Windows) - @CodeXOIX
 echo   IL2CPP Metadata - DWARF - Native ELF32/ELF64
 echo   ----------------------------------------------------------------
 echo   Host   : Windows (%PROCESSOR_ARCHITECTURE%)

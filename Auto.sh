@@ -324,13 +324,13 @@ header() {
     render_ascii_banner
 
     box_top
-    _left_txt="● CodeX DUMPER ${APP_VERSION} · @CodeXOIX"
+    _left_txt="● CodexLibDumper ${APP_VERSION} · @CodeXOIX"
     _badge_txt=" READY "
     _tlen=$(( $(disp_len "$_left_txt") + $(disp_len "$_badge_txt") ))
     _tpad=$((INNER_W - 2 - _tlen))
     [ "$_tpad" -lt 1 ] && _tpad=1
     _tsp="$(repeat_char ' ' "$_tpad")"
-    printf '%b\n' "${BORDER}│${RESET} ${GREEN}●${RESET} ${WHITE}CodeX DUMPER ${APP_VERSION}${RESET} ${MUTED}·${RESET} ${MAGENTA}@CodeXOIX${RESET}${_tsp}${PILL_OK}${_badge_txt}${RESET} ${BORDER}│${RESET}"
+    printf '%b\n' "${BORDER}│${RESET} ${GREEN}●${RESET} ${WHITE}CodexLibDumper ${APP_VERSION}${RESET} ${MUTED}·${RESET} ${MAGENTA}@CodeXOIX${RESET}${_tsp}${PILL_OK}${_badge_txt}${RESET} ${BORDER}│${RESET}"
     if [ "$_mode" = "full" ]; then
         box_line_plain "  IL2CPP Metadata · DWARF · Native ELF32/ELF64" "$GRAY"
         box_mid

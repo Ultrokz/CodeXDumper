@@ -17,19 +17,55 @@ if [ -t 1 ]; then
     RESET='\033[0m'
     BOLD='\033[1m'
     DIM='\033[2m'
-    RED='\033[1;31m'
-    GREEN='\033[1;32m'
-    YELLOW='\033[1;33m'
-    BLUE='\033[1;34m'
-    MAGENTA='\033[1;35m'
-    CYAN='\033[1;36m'
-    WHITE='\033[1;37m'
-    GRAY='\033[0;37m'
+    case "${COLORTERM:-}:${TERM:-}" in
+        *truecolor*|*24bit*|*256color*|xterm*|tmux*|screen*|rxvt*)
+            BORDER='\033[38;5;240m'
+            MUTED='\033[38;5;245m'
+            KEY_COL='\033[38;5;250m'
+            RED='\033[1;38;5;196m'
+            GREEN='\033[1;38;5;48m'
+            YELLOW='\033[1;38;5;220m'
+            BLUE='\033[1;38;5;75m'
+            MAGENTA='\033[1;38;5;141m'
+            CYAN='\033[1;38;5;45m'
+            WHITE='\033[1;38;5;255m'
+            GRAY='\033[38;5;248m'
+            G1='\033[1;38;5;51m'
+            G2='\033[1;38;5;45m'
+            G3='\033[1;38;5;39m'
+            G4='\033[1;38;5;33m'
+            G5='\033[1;38;5;99m'
+            G6='\033[1;38;5;135m'
+            PILL_OK='\033[1;38;5;16;48;5;48m'
+            PILL_ERR='\033[1;38;5;255;48;5;196m'
+            PILL_INFO='\033[1;38;5;16;48;5;45m'
+            ;;
+        *)
+            BORDER='\033[1;30m'
+            MUTED='\033[0;37m'
+            KEY_COL='\033[0;37m'
+            RED='\033[1;31m'
+            GREEN='\033[1;32m'
+            YELLOW='\033[1;33m'
+            BLUE='\033[1;34m'
+            MAGENTA='\033[1;35m'
+            CYAN='\033[1;36m'
+            WHITE='\033[1;37m'
+            GRAY='\033[0;37m'
+            G1="$CYAN" G2="$CYAN" G3="$BLUE" G4="$BLUE" G5="$MAGENTA" G6="$MAGENTA"
+            PILL_OK='\033[1;30;42m'
+            PILL_ERR='\033[1;37;41m'
+            PILL_INFO='\033[1;30;46m'
+            ;;
+    esac
 else
     RESET='' BOLD='' DIM=''
+    BORDER='' MUTED='' KEY_COL=''
     RED='' GREEN='' YELLOW=''
     BLUE='' MAGENTA='' CYAN=''
     WHITE='' GRAY=''
+    G1='' G2='' G3='' G4='' G5='' G6=''
+    PILL_OK='' PILL_ERR='' PILL_INFO=''
 fi
 
 # ==========================================
@@ -88,9 +124,9 @@ fit_tail() {
         printf '%s' "$_txt"
         return
     fi
-    _keep=$((_max - 3))
+    _keep=$((_max - 1))
     _cut=$((_len - _keep))
-    printf '...%s' "$(printf '%s' "$_txt" | awk -v s="$((_cut + 1))" '{print substr($0, s)}' 2>/dev/null || printf '%s' "${_txt##*/}")"
+    printf '…%s' "$(printf '%s' "$_txt" | awk -v s="$((_cut + 1))" '{print substr($0, s)}' 2>/dev/null || printf '%s' "${_txt##*/}")"
 }
 
 fit_head() {
@@ -101,21 +137,21 @@ fit_head() {
         printf '%s' "$_txt"
         return
     fi
-    _keep=$((_max - 3))
+    _keep=$((_max - 1))
     [ "$_keep" -lt 1 ] && _keep=1
-    printf '%s...' "$(printf '%s' "$_txt" | awk -v n="$_keep" '{print substr($0, 1, n)}' 2>/dev/null || printf '%s' "$_txt")"
+    printf '%s…' "$(printf '%s' "$_txt" | awk -v n="$_keep" '{print substr($0, 1, n)}' 2>/dev/null || printf '%s' "$_txt")"
 }
 
 box_top() {
-    printf '%b\n' "${CYAN}╭${HLINE}╮${RESET}"
+    printf '%b\n' "${BORDER}╭${HLINE}╮${RESET}"
 }
 
 box_mid() {
-    printf '%b\n' "${CYAN}├${HLINE}┤${RESET}"
+    printf '%b\n' "${BORDER}├${HLINE}┤${RESET}"
 }
 
 box_bot() {
-    printf '%b\n' "${CYAN}╰${HLINE}╯${RESET}"
+    printf '%b\n' "${BORDER}╰${HLINE}╯${RESET}"
 }
 
 box_line_plain() {
@@ -127,7 +163,7 @@ box_line_plain() {
     _pad=$((INNER_W - 2 - _vlen))
     [ "$_pad" -lt 0 ] && _pad=0
     _sp="$(repeat_char ' ' "$_pad")"
-    printf '%b\n' "${CYAN}│${RESET} ${_color}${_vis}${RESET}${_sp} ${CYAN}│${RESET}"
+    printf '%b\n' "${BORDER}│${RESET} ${_color}${_vis}${RESET}${_sp} ${BORDER}│${RESET}"
 }
 
 box_kv() {
@@ -141,7 +177,25 @@ box_kv() {
     _pad=$((INNER_W - 3 - _klen - _vlen))
     [ "$_pad" -lt 0 ] && _pad=0
     _sp="$(repeat_char ' ' "$_pad")"
-    printf '%b\n' "${CYAN}│${RESET} ${DIM}${_key}${RESET} ${_vcol}${_vis}${RESET}${_sp} ${CYAN}│${RESET}"
+    printf '%b\n' "${BORDER}│${RESET} ${MUTED}${_key}${RESET} ${_vcol}${_vis}${RESET}${_sp} ${BORDER}│${RESET}"
+}
+
+box_menu_item() {
+    _num="$1"
+    _tag="$2"
+    _desc="$3"
+    _num_col="${4:-$CYAN}"
+    _tag_col="${5:-$WHITE}"
+    _left="  [${_num}]  ${_tag}  "
+    _llen="$(disp_len "$_left")"
+    _max_desc=$((INNER_W - 2 - _llen))
+    [ "$_max_desc" -lt 8 ] && _max_desc=8
+    _vdesc="$(fit_head "$_desc" "$_max_desc")"
+    _dlen="$(disp_len "$_vdesc")"
+    _pad=$((INNER_W - 2 - _llen - _dlen))
+    [ "$_pad" -lt 0 ] && _pad=0
+    _sp="$(repeat_char ' ' "$_pad")"
+    printf '%b\n' "${BORDER}│${RESET}   ${_num_col}[${_num}]${RESET}  ${_tag_col}${_tag}${RESET}  ${MUTED}${_vdesc}${RESET}${_sp} ${BORDER}│${RESET}"
 }
 
 box_artifact() {
@@ -155,11 +209,34 @@ box_artifact() {
     _gap=$((INNER_W - 4 - _nlen - _slen))
     [ "$_gap" -lt 1 ] && _gap=1
     _sp="$(repeat_char ' ' "$_gap")"
-    printf '%b\n' "${CYAN}│${RESET} ${GREEN}✓${RESET} ${WHITE}${_vname}${RESET}${_sp}${DIM}${_size}${RESET} ${CYAN}│${RESET}"
+    printf '%b\n' "${BORDER}│${RESET} ${GREEN}✓${RESET} ${WHITE}${_vname}${RESET}${_sp}${KEY_COL}${_size}${RESET} ${BORDER}│${RESET}"
 }
 
 rule() {
-    printf '%b\n' "${DIM}${RULE_LINE}${RESET}"
+    printf '%b\n' "${BORDER}${RULE_LINE}${RESET}"
+}
+
+step_bar() {
+    _step="$1"
+    _total="$2"
+    _title="$3"
+    _pct=$((_step * 100 / _total))
+    _label="  ◆ [${_step}/${_total}] ${_title} "
+    _pct_txt=" ${_pct}%"
+    _lbl_len="$(disp_len "$_label")"
+    _pct_len="$(disp_len "$_pct_txt")"
+    _track_w=$((BOX_W - _lbl_len - _pct_len))
+    [ "$_track_w" -lt 6 ] && _track_w=6
+    _fill=$((_track_w * _step / _total))
+    _rest=$((_track_w - _fill))
+    _fbar="$(repeat_char '━' "$_fill")"
+    _rbar="$(repeat_char '─' "$_rest")"
+    if [ "$_step" -eq "$_total" ]; then
+        _pcol="$GREEN"
+    else
+        _pcol="$CYAN"
+    fi
+    printf '\n%b\n\n' "  ${BLUE}◆${RESET} ${CYAN}[${_step}/${_total}]${RESET} ${WHITE}${_title}${RESET} ${_pcol}${_fbar}${BORDER}${_rbar}${RESET} ${_pcol}${_pct}%${RESET}"
 }
 
 success() {
@@ -167,7 +244,7 @@ success() {
 }
 
 info() {
-    printf '%b\n' "  ${CYAN}[*]${RESET} $*"
+    printf '%b\n' "  ${BLUE}[*]${RESET} $*"
 }
 
 warning() {
@@ -176,21 +253,6 @@ warning() {
 
 error() {
     printf '%b\n' "  ${RED}[ERROR]${RESET} $*" >&2
-}
-
-step_bar() {
-    _step="$1"
-    _total="$2"
-    _title="$3"
-    case "$_step" in
-        1) _bar="${CYAN}██${DIM}──────────${RESET} ${WHITE}20%${RESET}" ;;
-        2) _bar="${CYAN}█████${DIM}───────${RESET} ${WHITE}40%${RESET}" ;;
-        3) _bar="${CYAN}███████${DIM}─────${RESET} ${WHITE}60%${RESET}" ;;
-        4) _bar="${CYAN}██████████${DIM}──${RESET} ${WHITE}80%${RESET}" ;;
-        *) _bar="${GREEN}████████████${RESET} ${GREEN}100%${RESET}" ;;
-    esac
-    printf '\n%b\n' "  ${BLUE}[${_step}/${_total}]${RESET} ${WHITE}${_title}${RESET}  ${_bar}"
-    rule
 }
 
 check_exit_cmd() {
@@ -235,24 +297,25 @@ header() {
     if [ "$BOX_W" -ge 54 ]; then
         _indent=$(( (BOX_W - 43) / 2 ))
         _pad="$(repeat_char ' ' "$_indent")"
-        printf '%b\n' "${CYAN}"
-        printf '%s ██████╗ ██████╗ ██████╗ ███████╗██╗  ██╗\n' "$_pad"
-        printf '%s██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝\n' "$_pad"
-        printf '%s██║     ██║   ██║██║  ██║█████╗   ╚███╔╝ \n' "$_pad"
-        printf '%s██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ \n' "$_pad"
-        printf '%s╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗\n' "$_pad"
-        printf '%s ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝\n' "$_pad"
-        printf '%b' "${RESET}"
+        printf '\n'
+        printf '%b\n' "${G1}${_pad} ██████╗ ██████╗ ██████╗ ███████╗██╗  ██╗${RESET}"
+        printf '%b\n' "${G2}${_pad}██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝${RESET}"
+        printf '%b\n' "${G3}${_pad}██║     ██║   ██║██║  ██║█████╗   ╚███╔╝ ${RESET}"
+        printf '%b\n' "${G4}${_pad}██║     ██║   ██║██║  ██║██╔══╝   ██╔██╗ ${RESET}"
+        printf '%b\n' "${G5}${_pad}╚██████╗╚██████╔╝██████╔╝███████╗██╔╝ ██╗${RESET}"
+        printf '%b\n' "${G6}${_pad} ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝${RESET}"
+        printf '\n'
     fi
 
     box_top
-    _title_txt="CodeX DUMPER ${APP_VERSION} · @CodeXOIX"
-    _tlen="$(disp_len "$_title_txt")"
+    _left_txt="● CodeX DUMPER ${APP_VERSION} · @CodeXOIX"
+    _badge_txt=" READY "
+    _tlen=$(( $(disp_len "$_left_txt") + $(disp_len "$_badge_txt") ))
     _tpad=$((INNER_W - 2 - _tlen))
-    [ "$_tpad" -lt 0 ] && _tpad=0
+    [ "$_tpad" -lt 1 ] && _tpad=1
     _tsp="$(repeat_char ' ' "$_tpad")"
-    printf '%b\n' "${CYAN}│${RESET} ${WHITE}CodeX DUMPER ${APP_VERSION}${RESET} ${DIM}·${RESET} ${MAGENTA}@CodeXOIX${RESET}${_tsp} ${CYAN}│${RESET}"
-    box_line_plain "IL2CPP Metadata · DWARF · Native ELF32/ELF64" "$GRAY"
+    printf '%b\n' "${BORDER}│${RESET} ${GREEN}●${RESET} ${WHITE}CodeX DUMPER ${APP_VERSION}${RESET} ${MUTED}·${RESET} ${MAGENTA}@CodeXOIX${RESET}${_tsp}${PILL_OK}${_badge_txt}${RESET} ${BORDER}│${RESET}"
+    box_line_plain "  IL2CPP Metadata · DWARF · Native ELF32/ELF64" "$GRAY"
     box_mid
     _host_os="$(uname -s 2>/dev/null || printf 'Unix')"
     _host_arch="$(uname -m 2>/dev/null || printf 'unknown')"
@@ -260,6 +323,17 @@ header() {
     box_kv "Engine :" "$(basename "${DUMPER:-CodeXDumper.so}")" "$WHITE"
     box_kv "OutDir :" "${DUMP_ROOT}" "$GRAY"
     box_bot
+}
+
+render_log_line() {
+    _ln="$1"
+    case "$_ln" in
+        "[+]"*)     printf '%b\n' "${BORDER}│${RESET} ${GREEN}[+]${RESET} ${WHITE}${_ln#"[+] "}${RESET}" ;;
+        "[*]"*)     printf '%b\n' "${BORDER}│${RESET} ${BLUE}[*]${RESET} ${GRAY}${_ln#"[*] "}${RESET}" ;;
+        "[!]"*)     printf '%b\n' "${BORDER}│${RESET} ${YELLOW}[!]${RESET} ${YELLOW}${_ln#"[!] "}${RESET}" ;;
+        "[ERROR]"*) printf '%b\n' "${BORDER}│${RESET} ${RED}[ERROR]${RESET} ${RED}${_ln#"[ERROR] "}${RESET}" ;;
+        *)          printf '%b\n' "${BORDER}│${RESET} ${GRAY}${_ln}${RESET}" ;;
+    esac
 }
 
 # ==========================================
@@ -281,6 +355,7 @@ strip_path() {
 read_input() {
     printf '%b' "$1"
     IFS= read -r REPLY || REPLY=""
+    [ -t 0 ] || printf '\n'
     REPLY="$(strip_path "$REPLY")"
 }
 
@@ -402,14 +477,18 @@ if [ $# -ge 5 ]; then
 elif [ $# -ge 1 ]; then
     TARGET_ARCH="auto"
 else
-    printf '  %b\n' "${CYAN}[0]${RESET} ${WHITE}Auto-Detect${RESET}   ${DIM}(read from target ELF header)${RESET}"
-    printf '  %b\n' "${CYAN}[1]${RESET} ${WHITE}arm64${RESET}         ${DIM}(aarch64 / arm64-v8a)${RESET}"
-    printf '  %b\n' "${CYAN}[2]${RESET} ${WHITE}arm32${RESET}         ${DIM}(armeabi-v7a / arm)${RESET}"
-    printf '  %b\n' "${CYAN}[3]${RESET} ${WHITE}x86_64${RESET}        ${DIM}(amd64 / x64 emulator)${RESET}"
-    printf '  %b\n' "${CYAN}[4]${RESET} ${WHITE}x86${RESET}           ${DIM}(i386 / i686 emulator)${RESET}"
-    printf '  %b\n\n' "${RED}[5]${RESET} ${WHITE}Exit${RESET}          ${DIM}(quit CodeX Dumper)${RESET}"
+    box_top
+    box_menu_item "0" "AUTO  " "Read from target ELF header" "$CYAN" "$WHITE"
+    box_menu_item "1" "ARM64 " "aarch64 / arm64-v8a" "$CYAN" "$WHITE"
+    box_menu_item "2" "ARM32 " "armeabi-v7a / arm" "$CYAN" "$WHITE"
+    box_menu_item "3" "X86_64" "amd64 / x64 emulator" "$CYAN" "$WHITE"
+    box_menu_item "4" "X86   " "i386 / i686 emulator" "$CYAN" "$WHITE"
+    box_mid
+    box_menu_item "5" "EXIT  " "Quit CodeX Dumper" "$RED" "$RED"
+    box_bot
+    printf '\n'
     while :; do
-        read_input "  ${WHITE}Choose Arch [0-5 | exit, ENTER=Auto]: ${RESET}"
+        read_input "  ${CYAN}▸${RESET} ${WHITE}Choose Arch ${MUTED}[0-5 | exit, ENTER=Auto]${RESET}${WHITE}: ${RESET}"
         _arch_chk="$(printf '%s' "$REPLY" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
         case "$_arch_chk" in
             5|q|quit|exit)
@@ -446,7 +525,7 @@ if [ $# -ge 1 ]; then
             ;;
     esac
 else
-    read_input "  ${WHITE}Metadata / DWARF [ENTER = ignore | path | exit]: ${RESET}"
+    read_input "  ${CYAN}▸${RESET} ${WHITE}Metadata / DWARF ${MUTED}[ENTER=ignore | path | exit]${RESET}${WHITE}: ${RESET}"
     check_exit_cmd "$REPLY"
     case "$REPLY" in
         ""|-|none|NONE|skip|SKIP|0) METADATA_FILE="" ;;
@@ -474,7 +553,7 @@ if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
     LIB_PATH="$(strip_path "$2")"
 else
     while :; do
-        read_input "  ${WHITE}Main Library (.so path | exit): ${RESET}"
+        read_input "  ${CYAN}▸${RESET} ${WHITE}Main Library ${MUTED}(.so path | exit)${RESET}${WHITE}: ${RESET}"
         check_exit_cmd "$REPLY"
         LIB_PATH="$REPLY"
         if [ -n "$LIB_PATH" ] && [ -f "$LIB_PATH" ]; then
@@ -511,9 +590,9 @@ if [ $# -ge 4 ]; then
 elif [ $# -lt 2 ]; then
     while :; do
         if [ -n "$DEFAULT_ADDR" ]; then
-            read_input "  ${WHITE}Base VA [ENTER=0x$DEFAULT_ADDR | auto | hex | exit]: ${RESET}"
+            read_input "  ${CYAN}▸${RESET} ${WHITE}Base VA ${MUTED}[ENTER=0x$DEFAULT_ADDR | auto | hex | exit]${RESET}${WHITE}: ${RESET}"
         else
-            read_input "  ${WHITE}Base VA [ENTER=auto | hex | exit]: ${RESET}"
+            read_input "  ${CYAN}▸${RESET} ${WHITE}Base VA ${MUTED}[ENTER=auto | hex | exit]${RESET}${WHITE}: ${RESET}"
         fi
         check_exit_cmd "$REPLY"
 
@@ -590,7 +669,13 @@ fi
 
 printf '\n'
 box_top
-box_line_plain "LAUNCH CONFIGURATION" "$WHITE"
+_cfg_left="● LAUNCH CONFIGURATION"
+_cfg_badge=" READY "
+_clen=$(( $(disp_len "$_cfg_left") + $(disp_len "$_cfg_badge") ))
+_cpad=$((INNER_W - 2 - _clen))
+[ "$_cpad" -lt 1 ] && _cpad=1
+_csp="$(repeat_char ' ' "$_cpad")"
+printf '%b\n' "${BORDER}│${RESET} ${CYAN}●${RESET} ${WHITE}LAUNCH CONFIGURATION${RESET}${_csp}${PILL_INFO}${_cfg_badge}${RESET} ${BORDER}│${RESET}"
 box_mid
 box_kv "Arch   :" "$TARGET_ARCH_LABEL" "$CYAN"
 box_kv "Mode   :" "$MODE_LABEL" "$MAGENTA"
@@ -606,12 +691,16 @@ else
     box_kv "Base   :" "Auto-Detect" "$CYAN"
 fi
 box_kv "Output :" "$OUT_DIR" "$WHITE"
-box_kv "Log    :" "$LOG_FILE" "$GRAY"
+box_kv "Log    :" "$LOG_FILE" "$MUTED"
 box_bot
 printf '\n'
 
-info "Executing ${WHITE}$(basename "$DUMPER")${RESET}..."
-rule
+_stream_hdr="╭─ Engine Stream ($(basename "$DUMPER")) "
+_shlen="$(disp_len "$_stream_hdr")"
+_shfill=$((BOX_W - _shlen - 1))
+[ "$_shfill" -lt 2 ] && _shfill=2
+_shbar="$(repeat_char '─' "$_shfill")"
+printf '%b\n' "${BORDER}╭─${RESET} ${BLUE}Engine Stream${RESET} ${MUTED}($(basename "$DUMPER"))${RESET} ${BORDER}${_shbar}╮${RESET}"
 
 if [ -n "$METADATA_FILE" ]; then
     set -- "$METADATA_FILE" "$LIB_PATH" --out "$OUT_DIR"
@@ -628,21 +717,20 @@ if [ -n "$START_ADDRESS" ]; then
 fi
 
 START_TS="$(date +%s 2>/dev/null || printf '0')"
+: > "$LOG_FILE"
+STATUS_FILE="$OUT_DIR/.dumper.exit"
+rm -f "$STATUS_FILE"
+(
+    "$DUMPER" "$@" < /dev/null
+    printf '%s\n' "$?" > "$STATUS_FILE"
+) 2>&1 | while IFS= read -r _line || [ -n "$_line" ]; do
+    printf '%s\n' "$_line" >> "$LOG_FILE"
+    render_log_line "$_line"
+done
+DUMPER_RC="$(cat "$STATUS_FILE" 2>/dev/null || printf '1')"
+rm -f "$STATUS_FILE"
 
-if command -v tee >/dev/null 2>&1; then
-    STATUS_FILE="$OUT_DIR/.dumper.exit"
-    rm -f "$STATUS_FILE"
-    (
-        "$DUMPER" "$@" < /dev/null
-        printf '%s\n' "$?" > "$STATUS_FILE"
-    ) 2>&1 | tee "$LOG_FILE"
-    DUMPER_RC="$(cat "$STATUS_FILE" 2>/dev/null || printf '1')"
-    rm -f "$STATUS_FILE"
-else
-    "$DUMPER" "$@" < /dev/null > "$LOG_FILE" 2>&1
-    DUMPER_RC=$?
-    cat "$LOG_FILE"
-fi
+printf '%b\n' "${BORDER}╰${HLINE}╯${RESET}"
 
 END_TS="$(date +%s 2>/dev/null || printf '0')"
 ELAPSED=$((END_TS - START_TS))
@@ -653,9 +741,21 @@ ELAPSED=$((END_TS - START_TS))
 printf '\n'
 box_top
 if [ "$DUMPER_RC" -eq 0 ]; then
-    box_line_plain "[+] DUMP COMPLETED (${ELAPSED}s)" "$GREEN"
+    _sum_left="● DUMP COMPLETED (${ELAPSED}s)"
+    _sum_badge=" SUCCESS "
+    _slen=$(( $(disp_len "$_sum_left") + $(disp_len "$_sum_badge") ))
+    _spad=$((INNER_W - 2 - _slen))
+    [ "$_spad" -lt 1 ] && _spad=1
+    _ssp="$(repeat_char ' ' "$_spad")"
+    printf '%b\n' "${BORDER}│${RESET} ${GREEN}●${RESET} ${WHITE}DUMP COMPLETED${RESET} ${MUTED}(${ELAPSED}s)${RESET}${_ssp}${PILL_OK}${_sum_badge}${RESET} ${BORDER}│${RESET}"
 else
-    box_line_plain "[ERROR] DUMP FAILED (exit code $DUMPER_RC)" "$RED"
+    _sum_left="● DUMP FAILED (exit $DUMPER_RC)"
+    _sum_badge=" FAILED "
+    _slen=$(( $(disp_len "$_sum_left") + $(disp_len "$_sum_badge") ))
+    _spad=$((INNER_W - 2 - _slen))
+    [ "$_spad" -lt 1 ] && _spad=1
+    _ssp="$(repeat_char ' ' "$_spad")"
+    printf '%b\n' "${BORDER}│${RESET} ${RED}●${RESET} ${RED}DUMP FAILED${RESET} ${MUTED}(exit $DUMPER_RC)${RESET}${_ssp}${PILL_ERR}${_sum_badge}${RESET} ${BORDER}│${RESET}"
 fi
 box_mid
 
